@@ -1,0 +1,137 @@
+{% extends "base-theme.html" %}
+
+{% block title %}{{ post.title }} - Carnets du Quotidien{% endblock %}
+{% block body_class %}post-template-default single single-post postid-{{ post.id }} single-format-standard{% endblock %}
+
+{% block head_links %}
+    <link rel="alternate" type="application/rss+xml" title="Carnets du Quotidien &raquo; Flux des commentaires pour {{ post.title }}" href="/{{ slug }}/feed/" />
+    <link rel="alternate" type="application/json" href="/wp-json/wp/v2/posts/{{ post.id }}" />
+    <link rel='shortlink' href='/?p={{ post.id }}' />
+    <link rel="alternate" type="application/json+oembed" href="/wp-json/oembed/1.0/embed?url={{ site_url }}/{{ slug }}/" />
+    <link rel="alternate" type="text/xml+oembed" href="/wp-json/oembed/1.0/embed?url={{ site_url }}/{{ slug }}/&#038;format=xml" />
+    {% if prev_post %}<link rel="prev" href="/{{ prev_post[0] }}/" />{% endif %}
+    {% if next_post %}<link rel="next" href="/{{ next_post[0] }}/" />{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="content-area">
+    <main id="main" class="site-main">
+        <article id="post-{{ post.id }}" class="post-{{ post.id }} post type-post status-publish format-standard{% if post.media %} has-post-thumbnail{% endif %} hentry category-{{ post.cat_slug }}">
+            <header class="entry-header">
+                <h1 class="entry-title">{{ post.title }}</h1>
+                <div class="entry-meta">
+                    <span class="posted-on">Publié le <time class="entry-date published" datetime="{{ post.date_gmt }}">{{ post.date }}</time></span>
+                    {% if post.modified_gmt != post.date_gmt %}
+                    <span class="updated-on">mis à jour le <time class="updated" datetime="{{ post.modified_gmt }}">{{ post.modified_gmt[8:10] }}/{{ post.modified_gmt[5:7] }}/{{ post.modified_gmt[0:4] }}</time></span>
+                    {% endif %}
+                    <span class="byline">par <a href="/author/{{ post.author }}/" rel="author">{{ post.author.replace('_', ' ').title() }}</a></span>
+                    <span class="comments-link"><a href="#comments">{{ post.comment_count }} commentaire{% if post.comment_count != 1 %}s{% endif %}</a></span>
+                </div>
+            </header>
+
+            <div class="entry-content">
+                {{ post.content | safe }}
+            </div>
+
+            <footer class="entry-footer">
+                <span class="cat-links">
+                    Posté dans <a href="/category/{{ post.cat_slug }}/" rel="category tag">{{ post.cat }}</a>
+                </span>
+                {% if post.tags %}
+                <span class="tag-links">
+                    | Étiqueté
+                    {% for tag in post.tags %}
+                    <a href="/tag/{{ tag }}/" rel="tag">{{ tag }}</a>{% if not loop.last %}, {% endif %}
+                    {% endfor %}
+                </span>
+                {% endif %}
+            </footer>
+
+            {% if author %}
+            <div class="author-info-box">
+                <h2>À propos de l'auteur</h2>
+                <div class="author-info">
+                    <span class="author-name"><a href="/author/{{ post.author }}/">{{ author.display_name }}</a></span>
+                    <p class="author-bio">{{ author.bio }}</p>
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="comments-area" id="comments">
+                {% if post.comment_count %}
+                <h2 class="comments-title">
+                    {{ post.comment_count }} réponse{% if post.comment_count != 1 %}s{% endif %} à &laquo;&nbsp;{{ post.title }}&nbsp;&raquo;
+                </h2>
+                <ol class="comment-list">
+                    {% for c in post.comments %}
+                    <li id="comment-{{ c.id }}" class="comment {% if loop.index is even %}even{% else %}odd{% endif %} thread-{% if loop.index is even %}even{% else %}odd{% endif %} depth-1">
+                        <article id="div-comment-{{ c.id }}" class="comment-body">
+                            <footer class="comment-meta">
+                                <div class="comment-author vcard">
+                                    <b class="fn">{{ c.author }}</b> <span class="says">dit&nbsp;:</span>
+                                </div>
+                                <div class="comment-metadata">
+                                    <a href="/{{ slug }}/#comment-{{ c.id }}"><time datetime="{{ c.date_gmt }}">{{ c.date }}</time></a>
+                                </div>
+                            </footer>
+                            <div class="comment-content">
+                                <p>{{ c.text }}</p>
+                            </div>
+                            <div class="reply"><a rel="nofollow" class="comment-reply-link" href="/{{ slug }}/?replytocom={{ c.id }}#respond">Répondre</a></div>
+                        </article>
+                    </li>
+                    {% endfor %}
+                </ol>
+                {% else %}
+                <h2 class="comments-title">Aucun commentaire pour l'instant</h2>
+                {% endif %}
+
+                <div id="respond" class="comment-respond">
+                    <h3 id="reply-title" class="comment-reply-title">Laisser un commentaire</h3>
+                    <p class="comment-notes">
+                        Votre adresse de messagerie ne sera pas publiée.
+                        Les champs obligatoires sont indiqués avec <span class="required">*</span>
+                    </p>
+                    <form action="/wp-comments-post.php" method="post" class="comment-form" id="commentform">
+                        <p class="comment-form-author">
+                            <label for="author">Nom <span class="required">*</span></label>
+                            <input type="text" name="author" id="author" size="30" required />
+                        </p>
+                        <p class="comment-form-email">
+                            <label for="email">Courriel <span class="required">*</span></label>
+                            <input type="email" name="email" id="email" size="30" required />
+                        </p>
+                        <p class="comment-form-url">
+                            <label for="url">Site web</label>
+                            <input type="text" name="url" id="url" size="30" />
+                        </p>
+                        <p class="comment-form-comment">
+                            <label for="comment">Commentaire <span class="required">*</span></label>
+                            <textarea name="comment" id="comment" cols="45" rows="6" required></textarea>
+                        </p>
+                        <input type="hidden" name="comment_post_ID" value="{{ post.id }}" id="comment_post_ID" />
+                        <input type="hidden" name="comment_parent" id="comment_parent" value="0" />
+                        <input type="hidden" name="_wpnonce" value="{{ wp_nonce() }}" />
+                        <p class="form-submit">
+                            <input type="submit" name="submit" id="submit" class="submit" value="Poster le commentaire" />
+                        </p>
+                    </form>
+                </div>
+            </div>
+        </article>
+
+        <nav class="navigation post-navigation" aria-label="Publications">
+            <div class="nav-links">
+                {% if next_post %}
+                <div class="nav-previous"><a href="/{{ next_post[0] }}/" rel="prev"><span class="meta-nav">&larr;</span> {{ next_post[1].title }}</a></div>
+                {% endif %}
+                {% if prev_post %}
+                <div class="nav-next"><a href="/{{ prev_post[0] }}/" rel="next">{{ prev_post[1].title }} <span class="meta-nav">&rarr;</span></a></div>
+                {% endif %}
+            </div>
+        </nav>
+    </main>
+
+    {% include "_sidebar.html" %}
+</div>
+{% endblock %}

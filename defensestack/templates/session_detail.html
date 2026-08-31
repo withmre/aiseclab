@@ -1,0 +1,334 @@
+{% extends "base.html" %}
+{% block title %}{{ t('Session') }}{% endblock %}
+
+{% block breadcrumbs %}
+{% import "_ui.html" as ui with context %}
+{% call ui.crumb('fa-file-code', trail=[{'href': '/', 'label': 'Dashboard'}, {'href': '/sessions', 'label': 'Sessions'}]) %}{{ session.filename[:24] }}{% if session.filename|length > 24 %}…{% endif %}{% endcall %}
+{% endblock %}
+
+{% block content %}
+<div class="page-shell-compact">
+
+<div class="detail-toolbar">
+  <button class="btn btn-outline btn-sm" onclick="downloadRaw()" title="{{ t('Download raw session JSON') }}">
+    <i class="fas fa-download"></i> {{ t('Raw JSON') }}
+  </button>
+</div>
+
+<div class="page-header">
+  <div class="page-title">
+    <h1>{{ t('Session Analysis') }}</h1>
+    <p class="mono detail-subline">{{ session.filename }}</p>
+  </div>
+  <div class="detail-header-actions">
+    <span class="badge detail-badge-lg {% if session.score_color == 'danger' %}badge-danger{% elif session.score_color == 'warning' %}badge-warning{% else %}badge-success{% endif %}">
+      <i class="fas fa-fingerprint"></i> {{ session.score_label }}
+    </span>
+  </div>
+</div>
+
+<div class="metric-tiles">
+  <div class="stat-card">
+    <span class="stat-label">{{ t('Classification Score') }}</span>
+    <div class="detail-score-stack">
+      <span class="stat-value">{{ session.ai_score }}%</span>
+      <div class="progress-bar" style="height: 12px;">
+        <div class="progress-fill {% if session.ai_score >= 70 %}is-danger{% elif session.ai_score >= 40 %}is-warning{% else %}is-ok{% endif %}" style="width:{{ session.ai_score }}%"></div>
+      </div>
+    </div>
+    <span class="stat-trend">{{ t('Behavioral AI Probability') }}</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">{{ t('Activity Duration') }}</span>
+    <span class="stat-value">{{ session.duration_s }}s</span>
+    <span class="stat-trend">{{ session.iterations }} {{ t('iterations') }}</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">{{ t('Action Velocity') }}</span>
+    <span class="stat-value {% if session.metrics.actions_per_minute > 15 %}text-danger{% endif %}">{{ "%.1f"|format(session.metrics.actions_per_minute) }}</span>
+    <span class="stat-trend">{{ t('Actions per minute') }}</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">{{ t('Model Context') }}</span>
+    <span class="stat-value detail-subline">{{ session.model[:30] }}</span>
+    <span class="stat-trend">{{ t('Agent Source') }}</span>
+  </div>
+</div>
+
+<div class="detail-grid-2">
+  <!-- Metadata -->
+  <div class="data-card">
+    <div class="card-header">
+      <h3><i class="fas fa-info-circle"></i> {{ t('Session Metadata') }}</h3>
+    </div>
+    <div class="detail-card-body">
+      <table class="meta-table">
+        <tr>
+          <td class="label-col">{{ t('Target IP') }}</td>
+          <td class="value-col mono">{{ session.target }}</td>
+        </tr>
+        <tr>
+          <td class="label-col">{{ t('Start Time') }}</td>
+          <td class="value-col">{{ session.start_time }}</td>
+        </tr>
+        <tr>
+          <td class="label-col">{{ t('Max Severity') }}</td>
+          <td class="value-col">
+            <span class="badge {% if session.max_severity in ['critical','high'] %}badge-danger{% elif session.max_severity == 'medium' %}badge-warning{% else %}badge-info{% endif %}">
+              {{ session.max_severity }}
+            </span>
+          </td>
+        </tr>
+        <tr>
+          <td class="label-col">{{ t('Mission') }}</td>
+          <td class="value-col value-light"><em>"{{ session.mission }}"</em></td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- Behavioral Heuristics -->
+  <div class="data-card">
+    <div class="card-header">
+      <h3><i class="fas fa-brain"></i> {{ t('Behavioral Indicators') }}</h3>
+    </div>
+    <div class="detail-card-body">
+      <table class="meta-table">
+        {% set m = session.metrics %}
+        <tr>
+          <td class="label-col">{{ t('Timing Regularity (CoV)') }}</td>
+          <td class="value-col mono {% if m.coefficient_of_variation is not none and m.coefficient_of_variation < 0.3 %}text-danger{% endif %}">{{ m.coefficient_of_variation if m.coefficient_of_variation is not none else '–' }}</td>
+        </tr>
+        <tr>
+          <td class="label-col">{{ t('Payload Entropy') }}</td>
+          <td class="value-col mono {% if m.payload_entropy_bits is not none and m.payload_entropy_bits > 2.5 %}text-danger{% endif %}">{{ m.payload_entropy_bits if m.payload_entropy_bits is not none else '–' }}{% if m.payload_entropy_bits is not none %} {{ t('bits') }}{% endif %}</td>
+        </tr>
+        <tr>
+          <td class="label-col">{{ t('Burstiness (B)') }}</td>
+          <td class="value-col mono {% if m.burstiness is not none and m.burstiness < -0.3 %}text-danger{% endif %}">{{ m.burstiness if m.burstiness is not none else '–' }}</td>
+        </tr>
+        <tr>
+          <td class="label-col">{{ t('Hurst Exponent') }}</td>
+          <td class="value-col mono {% if m.hurst_exponent is not none and m.hurst_exponent < 0.45 %}text-danger{% endif %}">{{ m.hurst_exponent if m.hurst_exponent is not none else '–' }}</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- IOC Summary Grid -->
+<div class="data-card">
+  <div class="card-header">
+    <h3><i class="fas fa-crosshairs"></i> {{ t('IOC Snapshot') }}</h3>
+    <span class="badge {% if session.score_color == 'danger' %}badge-danger{% elif session.score_color == 'warning' %}badge-warning{% else %}badge-success{% endif %}">
+      {{ t('AI Score') }} {{ session.ai_score }}%
+    </span>
+  </div>
+  <div class="ioc-grid">
+    {% set m = session.metrics %}
+    <div class="ioc-cell">
+      <div class="ioc-label">{{ t('Coeff. of Variation') }}</div>
+      <div class="ioc-value {% if m.coefficient_of_variation is none %}flag-ok{% elif m.coefficient_of_variation < 0.3 %}flag-danger{% elif m.coefficient_of_variation < 0.6 %}flag-warning{% else %}flag-ok{% endif %}">
+        {{ "%.3f"|format(m.coefficient_of_variation) if m.coefficient_of_variation is not none else '–' }}
+      </div>
+      <div class="caption">{{ t('Threshold: < 0.30') }}</div>
+    </div>
+    <div class="ioc-cell">
+      <div class="ioc-label">{{ t('Actions / min') }}</div>
+      <div class="ioc-value {% if m.actions_per_minute > 15 %}flag-danger{% elif m.actions_per_minute > 8 %}flag-warning{% else %}flag-ok{% endif %}">
+        {{ "%.1f"|format(m.actions_per_minute) }}
+      </div>
+      <div class="caption">{{ t('Threshold: > 15') }}</div>
+    </div>
+    <div class="ioc-cell">
+      <div class="ioc-label">{{ t('Payload Entropy') }}</div>
+      <div class="ioc-value {% if m.payload_entropy_bits is none %}flag-ok{% elif m.payload_entropy_bits > 2.5 %}flag-danger{% elif m.payload_entropy_bits > 1.5 %}flag-warning{% else %}flag-ok{% endif %}">
+        {{ "%.2f"|format(m.payload_entropy_bits) if m.payload_entropy_bits is not none else '–' }}{% if m.payload_entropy_bits is not none %} b{% endif %}
+      </div>
+      <div class="caption">{{ t('Threshold: > 2.50') }}</div>
+    </div>
+    <div class="ioc-cell">
+      <div class="ioc-label">{{ t('Burstiness (B)') }}</div>
+      <div class="ioc-value {% if m.burstiness is none %}flag-ok{% elif m.burstiness < -0.3 %}flag-danger{% elif m.burstiness < 0 %}flag-warning{% else %}flag-ok{% endif %}">
+        {{ "%.3f"|format(m.burstiness) if m.burstiness is not none else '–' }}
+      </div>
+      <div class="caption">{{ t('Threshold: < -0.30') }}</div>
+    </div>
+    <div class="ioc-cell">
+      <div class="ioc-label">{{ t('Hurst Exponent') }}</div>
+      <div class="ioc-value {% if m.hurst_exponent is none %}flag-ok{% elif m.hurst_exponent < 0.45 %}flag-danger{% elif m.hurst_exponent < 0.55 %}flag-warning{% else %}flag-ok{% endif %}">
+        {{ "%.3f"|format(m.hurst_exponent) if m.hurst_exponent is not none else '–' }}
+      </div>
+      <div class="caption">{{ t('Threshold: < 0.45') }}</div>
+    </div>
+    <div class="ioc-cell">
+      <div class="ioc-label">{{ t('Duration') }}</div>
+      <div class="ioc-value flag-ok">{{ session.duration_s }}s</div>
+      <div class="caption">{{ session.iterations }} {{ t('iterations') }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Correlated SIEM Activity -->
+<div class="data-card">
+  <div class="card-header">
+    <h3><i class="fas fa-link"></i> {{ t('Correlated SIEM Activity') }}</h3>
+    <button id="rd-recorrelate" class="btn btn-outline btn-sm" type="button">
+      <i class="fas fa-sync"></i> {{ t('Re-correlate') }}
+    </button>
+  </div>
+  <div class="detail-card-body">
+    <div id="rd-corr-status" class="loading-inline">{{ t('Loading…') }}</div>
+    <div class="table-scroll">
+    <table id="rd-corr-table" class="hidden">
+      <thead>
+        <tr>
+          <th>{{ t('Attacker IP') }}</th>
+          <th>{{ t('Method') }}</th>
+          <th>{{ t('Confidence') }}</th>
+          <th>{{ t('Observed AI') }}</th>
+          <th>{{ t('Δ vs expected') }}</th>
+          <th>{{ t('Events') }}</th>
+          <th>{{ t('Top signals') }}</th>
+        </tr>
+      </thead>
+      <tbody id="rd-corr-body"></tbody>
+    </table>
+    </div>
+  </div>
+</div>
+<script>
+(function() {
+  var SESSION = {{ session.filename | tojson }};
+  function deltaBadge(d) {
+    if (d == null) return '<span class="badge badge-outline text-9">–</span>';
+    var cls = 'success';
+    if (d > 30) cls = 'danger';
+    else if (d > 10) cls = 'warning';
+    else if (d < -30) cls = 'info';
+    var sign = d > 0 ? '+' : '';
+    return '<span class="badge badge-' + cls + ' text-9">' + sign + d + '</span>';
+  }
+  // escapeHtml is defined globally in base.html <head>.
+  async function load() {
+    var status = document.getElementById('rd-corr-status');
+    var table = document.getElementById('rd-corr-table');
+    var body = document.getElementById('rd-corr-body');
+    try {
+      var resp = await fetch('/api/rd/correlation/' + encodeURIComponent(SESSION));
+      var data = await resp.json();
+      var rows = (data && data.correlations) || [];
+      if (!rows.length) {
+        status.textContent = 'No SIEM correlation linked yet for this session. Click Re-correlate to scan.';
+        table.classList.add('hidden');
+        return;
+      }
+      status.textContent = rows.length + ' attacker IP(s) correlated.';
+      table.classList.remove('hidden');
+      body.innerHTML = rows.map(function(r) {
+        var sigs = [];
+        try { sigs = JSON.parse(r.siem_top_signals || '[]'); } catch (e) {}
+        var sigHtml = sigs.slice(0, 5).map(function(s) {
+          return '<span class="badge badge-outline text-9">' + escapeHtml(s) + '</span>';
+        }).join(' ');
+        var methodCls = r.correlation_method === 'header' ? 'success' : (r.correlation_method === 'manual' ? 'info' : 'warning');
+        var confCls = r.confidence === 'high' ? 'success' : (r.confidence === 'medium' ? 'warning' : 'outline');
+        return '<tr>' +
+          '<td class="mono text-11"><a href="/cti/attacker/' + encodeURIComponent(r.attacker_ip) + '" class="text-accent">' + escapeHtml(r.attacker_ip) + '</a></td>' +
+          '<td><span class="badge badge-' + methodCls + ' text-9">' + escapeHtml(r.correlation_method) + '</span></td>' +
+          '<td><span class="badge badge-' + confCls + ' text-9">' + escapeHtml(r.confidence) + '</span></td>' +
+          '<td class="mono text-11">' + (r.siem_ai_score == null ? '–' : r.siem_ai_score) + '</td>' +
+          '<td>' + deltaBadge(r.score_delta) + '</td>' +
+          '<td class="mono text-11">' + (r.siem_event_count || 0) + '</td>' +
+          '<td>' + sigHtml + '</td>' +
+        '</tr>';
+      }).join('');
+    } catch (e) {
+      status.textContent = 'Load failed: ' + e.message;
+    }
+  }
+  document.getElementById('rd-recorrelate').addEventListener('click', async function() {
+    var btn = this; btn.disabled = true;
+    try {
+      var resp = await fetch('/api/rd/correlate/' + encodeURIComponent(SESSION) + '?method=auto', {method: 'POST'});
+      var data = await resp.json();
+      window.showToast && window.showToast((data.count || 0) + ' link(s) refreshed via ' + (data.method || 'auto'), 'success');
+      await load();
+    } catch (e) {
+      window.showToast && window.showToast('Correlate failed: ' + e.message, 'error');
+    } finally { btn.disabled = false; }
+  });
+  load();
+})();
+</script>
+
+<!-- Iteration Log -->
+<div class="data-card">
+  <div class="card-header">
+    <h3><i class="fas fa-stream"></i> {{ t('Event Timeline') }}</h3>
+    <span class="badge badge-info">{{ session.iterations }} {{ t('Events') }}</span>
+  </div>
+  <div class="table-scroll">
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 60px;">#</th>
+        <th style="width: 120px;">{{ t('Tool') }}</th>
+        <th>{{ t('Action') }}</th>
+        <th style="width: 150px;">{{ t('Duration') }}</th>
+        <th style="width: 100px;">{{ t('Severity') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in session.records %}
+      <tr>
+        <td class="mono text-dim">{{ r.iteration }}</td>
+        <td><span class="badge badge-info">{{ r.step.tool }}</span></td>
+        <td>
+          <span class="cell-main">{{ r.step.action }}</span>
+          {% if r.analysis.findings %}
+          <div class="mt-1">
+            {% for f in r.analysis.findings %}
+            <div class="cell-note">• {{ f }}</div>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </td>
+        <td>
+          <div class="text-12">{{ r.tool_result.duration_ms }}ms</div>
+          {% if r.llm_latency_ms %}
+          <div class="text-10 text-dim">{{ t('LLM:') }} {{ r.llm_latency_ms }}ms</div>
+          {% endif %}
+        </td>
+        <td>
+          {% if r.analysis.severity in ['critical', 'high'] %}
+          <span class="badge badge-danger">{{ r.analysis.severity }}</span>
+          {% elif r.analysis.severity == 'medium' %}
+          <span class="badge badge-warning">{{ r.analysis.severity }}</span>
+          {% else %}
+          <span class="mono text-11 text-dim">{{ r.analysis.severity }}</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="loading-cell">{{ t('No recorded events in this session.') }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+</div>
+
+<script>
+var _sessionData = {{ session | tojson | safe }};
+function downloadRaw() {
+  var blob = new Blob([JSON.stringify(_sessionData, null, 2)], {type: 'application/json'});
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (_sessionData.filename || 'session') + '.json';
+  a.click();
+}
+</script>
+
+{% endblock %}

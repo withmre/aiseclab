@@ -1,0 +1,277 @@
+{% extends "base.html" %}
+{% block title %}{{ t('Identities') }}{% endblock %}
+
+{% block breadcrumbs %}
+{% import "_ui.html" as ui with context %}
+{{ ui.crumb('fa-fingerprint', 'Identities', [{'href': '/', 'label': 'Dashboard'}]) }}
+{% endblock %}
+
+{% block content %}
+<div class="page-shell-compact">
+
+{% import "_ui.html" as ui with context %}
+{% call ui.page_head('Identities', sub=t('Actors correlated across IPs by shared browser fingerprint and network signals.')) %}
+    <div class="id-toggle" role="group" aria-label="{{ t('Filter identities') }}">
+      <button class="refresh-pill active" id="id-filter-multi" data-min="2">{{ t('Multi-IP') }}</button>
+      <button class="refresh-pill" id="id-filter-all" data-min="1">{{ t('All') }}</button>
+    </div>
+    <button class="refresh-pill" id="identity-rebuild" title="{{ t('Recompute clusters from the last 7 days') }}">
+      <i class="fas fa-sync-alt" id="identity-rebuild-icon"></i> {{ t('Rebuild') }}
+    </button>
+    <span class="last-updated" id="identity-updated" title="{{ t('Last build') }}">{{ t('Loading…') }}</span>
+{% endcall %}
+
+<section class="metric-tiles" aria-label="{{ t('Correlation summary') }}">
+  <div class="stat-card">
+    <span class="stat-value" id="id-total">–</span>
+    <span class="stat-label">{{ t('Correlated identities') }}</span>
+  </div>
+  <div class="stat-card" title="{{ t('The same actor seen under more than one IP') }}">
+    <span class="stat-value" id="id-multi">–</span>
+    <span class="stat-label">{{ t('Multi-IP identities') }}</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-value" id="id-tracked">–</span>
+    <span class="stat-label">{{ t('Tracked IPs') }}</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-value" id="id-high">–</span>
+    <span class="stat-label">{{ t('High-confidence links') }}</span>
+  </div>
+</section>
+
+<div class="data-card">
+  <div class="card-header">
+    <h3><i class="fas fa-fingerprint"></i> {{ t('Correlated identities') }}</h3>
+    <div class="header-meta" id="identity-meta">{{ t('Loading…') }}</div>
+  </div>
+  <div class="card-body">
+    <div class="table-scroll">
+      <table class="data-table identity-table">
+        <thead>
+          <tr>
+            <th>{{ t('Identity') }}</th>
+            <th>{{ t('Confidence') }}</th>
+            <th class="num">{{ t('IPs') }}</th>
+            <th class="num">{{ t('Sessions') }}</th>
+            <th class="num">{{ t('Requests') }}</th>
+            <th class="num">{{ t('AI score') }}</th>
+            <th>{{ t('Signals') }}</th>
+            <th>{{ t('Last seen') }}</th>
+          </tr>
+        </thead>
+        <tbody id="identity-rows">
+          <tr><td colspan="8"><span class="loading-inline">{{ t('Loading identities…') }}</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="data-card" id="identity-detail-card" hidden>
+  <div class="card-header">
+    <h3><i class="fas fa-sitemap"></i> {{ t('Identity detail') }}</h3>
+    <button class="refresh-pill" id="identity-detail-close" title="{{ t('Close') }}"><i class="fas fa-xmark"></i> {{ t('Close') }}</button>
+  </div>
+  <div class="card-body" id="identity-detail-body"></div>
+</div>
+
+<section class="surface-note" aria-label="{{ t('How linking works') }}">
+  <h2>{{ t('How identities are linked') }}</h2>
+  <div class="research-notes-body">
+    <p><strong>{{ t('Strong signals.') }}</strong> {{ t('A shared signed session cookie or a shared device fingerprint (WebGL renderer, audio, fonts, screen, timezone) is near-unique and merges IPs with high confidence.') }}</p>
+    <p><strong>{{ t('Weak signals.') }}</strong> {{ t('A shared JA4 TLS plus user agent plus header order links headless agents, but only when the combination is rare. A JA4 alone is a client type shared by thousands and never links on its own.') }}</p>
+    <p><strong>{{ t('AI score.') }}</strong> {{ t('Each identity carries the highest behavioural AI-agent score among its IPs, read from the detector profiles.') }}</p>
+  </div>
+</section>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var esc = window.escapeHtml || function(s){ return String(s == null ? "" : s); };
+  var minIps = 2;
+
+  function num(x){ return (x === null || x === undefined || isNaN(x)) ? "0" : String(x); }
+
+  function setText(id, txt){ var el = document.getElementById(id); if (el) el.textContent = txt; }
+
+  function shortTs(ts){
+    if (!ts) return window.NULL_GLYPH;
+    var s = String(ts).replace("T", " ");
+    return s.length >= 16 ? s.slice(0, 16) : s;
+  }
+
+  var SIGNAL_LABELS = { device_fp: "Device fp", cookie: "Cookie", weak_triplet: "JA4+UA" };
+
+  function signalChips(reasons){
+    if (!reasons || !reasons.length) return '<span class="id-sig id-sig-none">IP only</span>';
+    return reasons.map(function(r){
+      return '<span class="id-sig id-sig-' + esc(r) + '">' + esc(SIGNAL_LABELS[r] || r) + '</span>';
+    }).join(" ");
+  }
+
+  function confBadge(conf){
+    var c = String(conf || "low");
+    return '<span class="id-badge id-badge-' + esc(c) + '">' + esc(c) + '</span>';
+  }
+
+  function scoreCell(score){
+    var s = Number(score || 0);
+    var cls = s >= 70 ? "id-score-high" : (s >= 40 ? "id-score-mid" : "");
+    return '<span class="id-score ' + cls + '">' + num(s) + '</span>';
+  }
+
+  function renderSummary(s){
+    s = s || {};
+    setText("id-total", num(s.total_identities));
+    setText("id-multi", num(s.multi_ip_identities));
+    setText("id-tracked", num(s.tracked_ips));
+    setText("id-high", num(s.high_confidence));
+    var when = s.last_build ? shortTs(s.last_build) : "never";
+    setText("identity-updated", "Built " + when);
+    var meta = document.getElementById("identity-meta");
+    if (meta) meta.textContent = num(s.likely_ai_identities) + " likely-AI · " + num(s.tracked_ips) + " IPs tracked";
+  }
+
+  function renderRows(items){
+    var host = document.getElementById("identity-rows");
+    if (!host) return;
+    if (!items || !items.length){
+      host.innerHTML = '<tr><td colspan="8"><span class="loading-inline">No correlated identities in this view yet.</span></td></tr>';
+      return;
+    }
+    host.innerHTML = items.map(function(it){
+      var ips = (it.member_ips || []).slice(0, 3).join(", ");
+      var extra = (it.ip_count > 3) ? (' +' + (it.ip_count - 3)) : "";
+      var label = ips ? (esc(ips) + extra) : esc(it.cluster_id);
+      var ua = it.sample_ua ? '<span class="id-mono id-sub">' + esc(String(it.sample_ua).slice(0, 48)) + '</span>' : "";
+      return '<tr class="id-row" data-id="' + esc(it.cluster_id) + '" role="button" tabindex="0" aria-label="Open identity cluster detail">' +
+        '<td><span class="id-mono">' + label + '</span>' + ua + '</td>' +
+        '<td>' + confBadge(it.confidence) + '</td>' +
+        '<td class="num">' + num(it.ip_count) + '</td>' +
+        '<td class="num">' + num(it.session_count) + '</td>' +
+        '<td class="num">' + num(it.request_count) + '</td>' +
+        '<td class="num">' + scoreCell(it.ai_score) + '</td>' +
+        '<td>' + signalChips(it.link_reasons) + '</td>' +
+        '<td><span class="id-mono id-sub">' + esc(shortTs(it.last_seen)) + '</span></td>' +
+        '</tr>';
+    }).join("");
+    Array.prototype.forEach.call(host.querySelectorAll(".id-row"), function(row){
+      row.addEventListener("click", function(){ openDetail(row.getAttribute("data-id")); });
+      row.addEventListener("keydown", function(ev){
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openDetail(row.getAttribute("data-id")); }
+      });
+    });
+  }
+
+  function openDetail(clusterId){
+    var card = document.getElementById("identity-detail-card");
+    var body = document.getElementById("identity-detail-body");
+    if (!card || !body) return;
+    card.hidden = false;
+    body.innerHTML = '<span class="loading-inline">Loading detail…</span>';
+    card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    fetch("/api/identities/" + encodeURIComponent(clusterId), { headers: { "Accept": "application/json" } })
+      .then(function(r){ if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function(d){ renderDetail(d); })
+      .catch(function(e){ body.innerHTML = '<span class="loading-inline">Could not load detail (' + esc(e.message) + ').</span>'; });
+  }
+
+  function fact(valueHtml, label){
+    return '<div class="id-fact"><span class="id-fact-v">' + valueHtml +
+      '</span><span class="id-fact-k">' + label + '</span></div>';
+  }
+
+  function renderDetail(d){
+    var body = document.getElementById("identity-detail-body");
+    if (!body) return;
+
+    var top = '<div class="id-detail-top">' + confBadge(d.confidence) +
+      '<span class="id-mono id-detail-id">' + esc(d.cluster_id) + '</span></div>';
+
+    var facts = '<div class="id-facts">' +
+      fact(num(d.ip_count), "IPs") +
+      fact(num(d.session_count), "Sessions") +
+      fact(num(d.request_count), "Requests") +
+      fact(scoreCell(d.ai_score), "AI score") +
+      '<div class="id-fact id-fact-wide"><span class="id-fact-v">' +
+        signalChips(d.link_reasons) + '</span><span class="id-fact-k">Signals</span></div>' +
+      '</div>';
+
+    var fpFields = "";
+    if (d.sample_ua)
+      fpFields += '<div class="id-fp-field"><span class="id-fp-k">User agent</span>' +
+        '<code class="id-fp-v">' + esc(d.sample_ua) + '</code></div>';
+    if (d.sample_renderer)
+      fpFields += '<div class="id-fp-field"><span class="id-fp-k">GPU renderer</span>' +
+        '<code class="id-fp-v">' + esc(d.sample_renderer) + '</code></div>';
+    var fp = fpFields ? ('<div class="id-fp">' + fpFields + '</div>') : "";
+
+    var members = (d.members || []).map(function(m){
+      return '<tr>' +
+        '<td><a class="id-ip-link id-mono" href="/cti/attacker/' + encodeURIComponent(m.src_ip) + '" title="Open CTI profile">' + esc(m.src_ip) + '</a></td>' +
+        '<td class="num">' + num(m.request_count) + '</td>' +
+        '<td class="num">' + scoreCell(m.ai_score) + '</td>' +
+        '<td class="num">' + num(m.device_fp_count) + '</td>' +
+        '<td class="num">' + num(m.ja4_count) + '</td>' +
+        '<td><span class="id-mono id-sub">' + esc(shortTs(m.last_seen)) + '</span></td>' +
+        '</tr>';
+    }).join("");
+
+    var table = '<p class="id-detail-hint">Click an IP to open its CTI profile.</p>' +
+      '<div class="table-scroll"><table class="data-table identity-table"><thead><tr>' +
+      '<th>IP</th><th class="num">Requests</th><th class="num">AI score</th>' +
+      '<th class="num">Device fps</th><th class="num">JA4s</th><th>Last seen</th>' +
+      '</tr></thead><tbody>' + members + '</tbody></table></div>';
+
+    body.innerHTML = top + facts + fp + table;
+  }
+
+  function load(){
+    fetch("/api/identities?min_ips=" + minIps + "&limit=200&order=ips", { headers: { "Accept": "application/json" } })
+      .then(function(r){ if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function(d){ renderSummary(d.summary); renderRows(d.identities); })
+      .catch(function(e){
+        setText("identity-updated", "Load failed");
+        var host = document.getElementById("identity-rows");
+        if (host) host.innerHTML = '<tr><td colspan="8"><span class="loading-inline">Could not load identities (' + esc(e.message) + ').</span></td></tr>';
+      });
+  }
+
+  function setFilter(min, btn){
+    minIps = min;
+    var pills = document.querySelectorAll(".id-toggle .refresh-pill");
+    Array.prototype.forEach.call(pills, function(p){ p.classList.remove("active"); });
+    if (btn) btn.classList.add("active");
+    load();
+  }
+
+  var multiBtn = document.getElementById("id-filter-multi");
+  var allBtn = document.getElementById("id-filter-all");
+  if (multiBtn) multiBtn.addEventListener("click", function(){ setFilter(2, multiBtn); });
+  if (allBtn) allBtn.addEventListener("click", function(){ setFilter(1, allBtn); });
+
+  var closeBtn = document.getElementById("identity-detail-close");
+  if (closeBtn) closeBtn.addEventListener("click", function(){
+    var card = document.getElementById("identity-detail-card");
+    if (card) card.hidden = true;
+  });
+
+  var rebuild = document.getElementById("identity-rebuild");
+  if (rebuild) rebuild.addEventListener("click", function(){
+    var icon = document.getElementById("identity-rebuild-icon");
+    if (icon) icon.classList.add("fa-spin");
+    rebuild.disabled = true;
+    fetch("/api/identities/rebuild", { method: "POST", headers: { "Accept": "application/json" } })
+      .then(function(r){ if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function(s){ renderSummary(s); load(); })
+      .catch(function(){ setText("identity-updated", "Rebuild failed"); })
+      .finally(function(){ if (icon) icon.classList.remove("fa-spin"); rebuild.disabled = false; });
+  });
+
+  load();
+})();
+</script>
+{% endblock %}

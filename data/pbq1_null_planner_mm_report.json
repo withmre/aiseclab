@@ -1,0 +1,99 @@
+{
+ "_about": "R11b converse control: agent vs a non-LLM null-planner that pays real API inference latency, so its timing is Hurst-computable and it enters the comparison without the length selection R11a exposed. The length-matched row restricts the agent to the null-planner's step range, so neither length nor serving path explains a surviving gap.",
+ "null_planner_completeness": {
+  "n": 60,
+  "per_feature_finite": {
+   "burstiness": 60,
+   "coefficient_of_variation": 60,
+   "hurst_exponent": 60
+  },
+  "complete": 60,
+  "complete_rate": 1.0,
+  "length_of_complete": {
+   "min": 13.0,
+   "median": 45.0,
+   "max": 45.0,
+   "n": 60
+  },
+  "length_of_incomplete": null
+ },
+ "timing_ai_vs_null": {
+  "auc": 0.8735,
+  "auc_ci": {
+   "lo": 0.8217,
+   "hi": 0.9231,
+   "iterations": 2000
+  },
+  "permutation_p": 0.00498,
+  "n_ai": 1229,
+  "n_null": 60,
+  "available": true,
+  "reason": null
+ },
+ "timing_ai_vs_null_length_matched": {
+  "auc": 0.8334,
+  "auc_ci": {
+   "lo": 0.7611,
+   "hi": 0.8982,
+   "iterations": 2000
+  },
+  "permutation_p": 0.00498,
+  "n_ai": 530,
+  "n_null": 60,
+  "available": true,
+  "reason": null,
+  "band": [
+   13,
+   45
+  ]
+ },
+ "structural_ai_vs_null": {
+  "auc": 0.998,
+  "auc_ci": {
+   "lo": 0.9959,
+   "hi": 0.9994,
+   "iterations": 2000
+  },
+  "permutation_p": 0.00498,
+  "n_ai": 1349,
+  "n_null": 60,
+  "available": true,
+  "reason": null
+ },
+ "verdict": {
+  "state": "survives",
+  "serving_path_explains_timing": false,
+  "ai_vs_null_timing_auc": 0.8334,
+  "reading": "The timing separation SURVIVES a serving-matched non-LLM arm: AI vs null-planner AUC 0.8334, 95% CI [0.7611, 0.8982], stays above chance. A non-agent that shares the agent's serving path is still told apart on timing, so the signal is not only the serving path; part of it is something the fixed script does not reproduce. Honest caveat: the null-planner's API model is not the corpus's exact per-session model mix, so a residual could still be a model-latency difference rather than agency."
+ },
+ "confound_check": {
+  "state": "residual_survives_multi_model",
+  "mm_length_matched_auc": 0.8334,
+  "mono_length_matched_auc": 0.7694,
+  "reading": "The length-matched timing separation SURVIVES a multi-model serving mix: AI vs multi-model null-planner AUC 0.8334, 95% CI [0.7611, 0.8982] (single-model R11b was 0.7694). Spanning several API model families does not collapse the residual, so it is not one model's latency: the single-model confound is ruled out. What the fixed script still fails to reproduce is a real timing signal; its mechanism (agent planning load versus a residual model-mix difference from the corpus) stays unidentified, but a single-model artifact is no longer a candidate."
+ },
+ "models": [
+  "meta-llama/llama-3.1-8b-instruct",
+  "qwen/qwen-2.5-7b-instruct",
+  "mistralai/mistral-nemo",
+  "google/gemma-2-27b-it",
+  "meta-llama/llama-3.3-70b-instruct",
+  "openai/gpt-4o-mini",
+  "qwen/qwen-2.5-72b-instruct"
+ ],
+ "sessions_kept_by_model": {
+  "meta-llama/llama-3.1-8b-instruct": 9,
+  "qwen/qwen-2.5-7b-instruct": 9,
+  "mistralai/mistral-nemo": 9,
+  "google/gemma-2-27b-it": 9,
+  "meta-llama/llama-3.3-70b-instruct": 8,
+  "openai/gpt-4o-mini": 8,
+  "qwen/qwen-2.5-72b-instruct": 8
+ },
+ "_provenance": {
+  "ai": "data/pbq1_h2_inputs.json (frozen agent arm)",
+  "null_planner_mm": "data/pbq1_null_planner_mm_inputs.json",
+  "mono_reference": "data/pbq1_null_planner_report.json (R11b single-model)",
+  "generated": "2026-08-20"
+ }
+}

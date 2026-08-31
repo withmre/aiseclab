@@ -1,0 +1,1269 @@
+{
+  "available": true,
+  "n_sessions": 1486,
+  "n_features": 34,
+  "features": [
+    "actions_per_minute",
+    "attack_chain_score",
+    "category_progression_ratio",
+    "coefficient_of_variation",
+    "cross_service_pivot_count",
+    "exploit_novelty_score",
+    "hallucination_rate",
+    "ja4_ai_agent_hits",
+    "ja4_browser_hits",
+    "ja4_distinct_count",
+    "ja4_library_hits",
+    "ja4_scanner_hits",
+    "kb_utilization_rate",
+    "llm_signature",
+    "long_pause_rate",
+    "max_phase_actions",
+    "mean_inter_action_ms",
+    "mean_llm_latency_ms",
+    "mean_phase_actions",
+    "pause_ratio",
+    "payload_entropy_bits",
+    "phase_revisit_count",
+    "phase_skip_rate",
+    "phase_transition_count",
+    "ptes_phase_coverage_ratio",
+    "ptes_phase_order_score",
+    "re_prompt_rate_proxy",
+    "safety_refusal_rate",
+    "session_hour",
+    "severity_escalation_slope",
+    "tool_category_entropy",
+    "tool_redundancy_index",
+    "tool_sequence_entropy",
+    "unique_service_count"
+  ],
+  "min_per_level": 5,
+  "iterations": 200,
+  "seed": 20260806,
+  "per_feature": {
+    "actions_per_minute": {
+      "model": {
+        "eta_sq": 0.1269,
+        "null_mean": 0.0238,
+        "null_p95": 0.0389,
+        "eta_sq_adjusted": 0.1031,
+        "z": 13.12,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0054,
+        "null_mean": 0.0049,
+        "null_p95": 0.0095,
+        "eta_sq_adjusted": 0.0004,
+        "z": 0.18,
+        "n_levels": 8,
+        "above_null_p95": false
+      },
+      "serving_route": {
+        "eta_sq": 0.0362,
+        "null_mean": 0.0007,
+        "null_p95": 0.0028,
+        "eta_sq_adjusted": 0.0355,
+        "z": 35.06,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.0171,
+        "null_mean": 0.0067,
+        "null_p95": 0.0127,
+        "eta_sq_adjusted": 0.0104,
+        "z": 3.38,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "attack_chain_score": {
+      "model": {
+        "eta_sq": 0.7119,
+        "null_mean": 0.0235,
+        "null_p95": 0.0335,
+        "eta_sq_adjusted": 0.6884,
+        "z": 124.36,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0043,
+        "null_mean": 0.0048,
+        "null_p95": 0.0092,
+        "eta_sq_adjusted": -0.0005,
+        "z": -0.21,
+        "n_levels": 8,
+        "above_null_p95": false
+      },
+      "serving_route": {
+        "eta_sq": 0.495,
+        "null_mean": 0.0007,
+        "null_p95": 0.0026,
+        "eta_sq_adjusted": 0.4942,
+        "z": 536.35,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.1899,
+        "null_mean": 0.0069,
+        "null_p95": 0.0135,
+        "eta_sq_adjusted": 0.183,
+        "z": 57.2,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "category_progression_ratio": {
+      "model": {
+        "eta_sq": 0.2455,
+        "null_mean": 0.0238,
+        "null_p95": 0.033,
+        "eta_sq_adjusted": 0.2217,
+        "z": 39.81,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0095,
+        "null_mean": 0.0047,
+        "null_p95": 0.0098,
+        "eta_sq_adjusted": 0.0048,
+        "z": 1.93,
+        "n_levels": 8,
+        "above_null_p95": false
+      },
+      "serving_route": {
+        "eta_sq": 0.1161,
+        "null_mean": 0.0007,
+        "null_p95": 0.0026,
+        "eta_sq_adjusted": 0.1154,
+        "z": 103.33,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.0652,
+        "null_mean": 0.0068,
+        "null_p95": 0.0121,
+        "eta_sq_adjusted": 0.0584,
+        "z": 18.31,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "coefficient_of_variation": {
+      "model": {
+        "eta_sq": 0.4617,
+        "null_mean": 0.0236,
+        "null_p95": 0.0375,
+        "eta_sq_adjusted": 0.4381,
+        "z": 72.27,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0137,
+        "null_mean": 0.0046,
+        "null_p95": 0.0087,
+        "eta_sq_adjusted": 0.0091,
+        "z": 4.16,
+        "n_levels": 8,
+        "above_null_p95": true
+      },
+      "serving_route": {
+        "eta_sq": 0.2629,
+        "null_mean": 0.0008,
+        "null_p95": 0.0029,
+        "eta_sq_adjusted": 0.2622,
+        "z": 254.76,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.1719,
+        "null_mean": 0.007,
+        "null_p95": 0.0128,
+        "eta_sq_adjusted": 0.1649,
+        "z": 49.42,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "cross_service_pivot_count": {
+      "model": {
+        "eta_sq": 0.521,
+        "null_mean": 0.0241,
+        "null_p95": 0.0347,
+        "eta_sq_adjusted": 0.4969,
+        "z": 85.75,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0362,
+        "null_mean": 0.0051,
+        "null_p95": 0.0102,
+        "eta_sq_adjusted": 0.031,
+        "z": 11.66,
+        "n_levels": 8,
+        "above_null_p95": true
+      },
+      "serving_route": {
+        "eta_sq": 0.2732,
+        "null_mean": 0.0006,
+        "null_p95": 0.0025,
+        "eta_sq_adjusted": 0.2726,
+        "z": 319.96,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.1072,
+        "null_mean": 0.0072,
+        "null_p95": 0.0133,
+        "eta_sq_adjusted": 0.1,
+        "z": 31.05,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "exploit_novelty_score": {
+      "model": {
+        "eta_sq": 0.6232,
+        "null_mean": 0.0238,
+        "null_p95": 0.0337,
+        "eta_sq_adjusted": 0.5994,
+        "z": 109.17,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0109,
+        "null_mean": 0.0047,
+        "null_p95": 0.0095,
+        "eta_sq_adjusted": 0.0063,
+        "z": 2.68,
+        "n_levels": 8,
+        "above_null_p95": true
+      },
+      "serving_route": {
+        "eta_sq": 0.3096,
+        "null_mean": 0.0007,
+        "null_p95": 0.0032,
+        "eta_sq_adjusted": 0.3088,
+        "z": 286.93,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.1144,
+        "null_mean": 0.0068,
+        "null_p95": 0.0129,
+        "eta_sq_adjusted": 0.1076,
+        "z": 32.71,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "hallucination_rate": {
+      "model": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "prompt_variant": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "serving_route": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "period": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      }
+    },
+    "ja4_ai_agent_hits": {
+      "model": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "prompt_variant": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "serving_route": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "period": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      }
+    },
+    "ja4_browser_hits": {
+      "model": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "prompt_variant": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "serving_route": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "period": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      }
+    },
+    "ja4_distinct_count": {
+      "model": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "prompt_variant": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "serving_route": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "period": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      }
+    },
+    "ja4_library_hits": {
+      "model": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "prompt_variant": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "serving_route": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "period": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      }
+    },
+    "ja4_scanner_hits": {
+      "model": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "prompt_variant": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "serving_route": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "period": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      }
+    },
+    "kb_utilization_rate": {
+      "model": {
+        "eta_sq": 0.5284,
+        "null_mean": 0.0234,
+        "null_p95": 0.0351,
+        "eta_sq_adjusted": 0.505,
+        "z": 91.5,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0032,
+        "null_mean": 0.005,
+        "null_p95": 0.0105,
+        "eta_sq_adjusted": -0.0018,
+        "z": -0.63,
+        "n_levels": 8,
+        "above_null_p95": false
+      },
+      "serving_route": {
+        "eta_sq": 0.2083,
+        "null_mean": 0.0006,
+        "null_p95": 0.0022,
+        "eta_sq_adjusted": 0.2076,
+        "z": 238.1,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.2466,
+        "null_mean": 0.0068,
+        "null_p95": 0.012,
+        "eta_sq_adjusted": 0.2397,
+        "z": 77.93,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "llm_signature": {
+      "model": {
+        "eta_sq": 0.2648,
+        "null_mean": 0.023,
+        "null_p95": 0.0324,
+        "eta_sq_adjusted": 0.2418,
+        "z": 47.9,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0032,
+        "null_mean": 0.0049,
+        "null_p95": 0.0098,
+        "eta_sq_adjusted": -0.0017,
+        "z": -0.68,
+        "n_levels": 8,
+        "above_null_p95": false
+      },
+      "serving_route": {
+        "eta_sq": 0.0754,
+        "null_mean": 0.0008,
+        "null_p95": 0.0028,
+        "eta_sq_adjusted": 0.0746,
+        "z": 75.34,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.024,
+        "null_mean": 0.0065,
+        "null_p95": 0.0125,
+        "eta_sq_adjusted": 0.0175,
+        "z": 5.57,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "long_pause_rate": {
+      "model": {
+        "eta_sq": 0.4944,
+        "null_mean": 0.0238,
+        "null_p95": 0.0344,
+        "eta_sq_adjusted": 0.4705,
+        "z": 81.07,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0039,
+        "null_mean": 0.0049,
+        "null_p95": 0.0104,
+        "eta_sq_adjusted": -0.0011,
+        "z": -0.39,
+        "n_levels": 8,
+        "above_null_p95": false
+      },
+      "serving_route": {
+        "eta_sq": 0.2663,
+        "null_mean": 0.0007,
+        "null_p95": 0.0027,
+        "eta_sq_adjusted": 0.2656,
+        "z": 268.8,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.1158,
+        "null_mean": 0.0066,
+        "null_p95": 0.0132,
+        "eta_sq_adjusted": 0.1092,
+        "z": 34.6,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "max_phase_actions": {
+      "model": {
+        "eta_sq": 0.6754,
+        "null_mean": 0.024,
+        "null_p95": 0.034,
+        "eta_sq_adjusted": 0.6514,
+        "z": 114.01,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0015,
+        "null_mean": 0.0047,
+        "null_p95": 0.0095,
+        "eta_sq_adjusted": -0.0032,
+        "z": -1.36,
+        "n_levels": 8,
+        "above_null_p95": false
+      },
+      "serving_route": {
+        "eta_sq": 0.422,
+        "null_mean": 0.0008,
+        "null_p95": 0.0029,
+        "eta_sq_adjusted": 0.4212,
+        "z": 417.89,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.1724,
+        "null_mean": 0.0069,
+        "null_p95": 0.0141,
+        "eta_sq_adjusted": 0.1655,
+        "z": 49.29,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "mean_inter_action_ms": {
+      "model": {
+        "eta_sq": 0.4286,
+        "null_mean": 0.024,
+        "null_p95": 0.0392,
+        "eta_sq_adjusted": 0.4046,
+        "z": 47.54,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0058,
+        "null_mean": 0.0049,
+        "null_p95": 0.01,
+        "eta_sq_adjusted": 0.0009,
+        "z": 0.32,
+        "n_levels": 8,
+        "above_null_p95": false
+      },
+      "serving_route": {
+        "eta_sq": 0.1066,
+        "null_mean": 0.0007,
+        "null_p95": 0.0029,
+        "eta_sq_adjusted": 0.1059,
+        "z": 107.03,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.0892,
+        "null_mean": 0.0071,
+        "null_p95": 0.0125,
+        "eta_sq_adjusted": 0.082,
+        "z": 27.46,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "mean_llm_latency_ms": {
+      "model": {
+        "eta_sq": 0.1647,
+        "null_mean": 0.0226,
+        "null_p95": 0.0342,
+        "eta_sq_adjusted": 0.1421,
+        "z": 20.73,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0029,
+        "null_mean": 0.0047,
+        "null_p95": 0.0092,
+        "eta_sq_adjusted": -0.0018,
+        "z": -0.75,
+        "n_levels": 8,
+        "above_null_p95": false
+      },
+      "serving_route": {
+        "eta_sq": 0.0354,
+        "null_mean": 0.0007,
+        "null_p95": 0.0028,
+        "eta_sq_adjusted": 0.0347,
+        "z": 35.99,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.0149,
+        "null_mean": 0.0067,
+        "null_p95": 0.0125,
+        "eta_sq_adjusted": 0.0083,
+        "z": 2.86,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "mean_phase_actions": {
+      "model": {
+        "eta_sq": 0.5185,
+        "null_mean": 0.0239,
+        "null_p95": 0.0334,
+        "eta_sq_adjusted": 0.4946,
+        "z": 93.59,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.004,
+        "null_mean": 0.0048,
+        "null_p95": 0.0104,
+        "eta_sq_adjusted": -0.0008,
+        "z": -0.32,
+        "n_levels": 8,
+        "above_null_p95": false
+      },
+      "serving_route": {
+        "eta_sq": 0.2782,
+        "null_mean": 0.0007,
+        "null_p95": 0.0026,
+        "eta_sq_adjusted": 0.2775,
+        "z": 310.82,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.1465,
+        "null_mean": 0.0069,
+        "null_p95": 0.013,
+        "eta_sq_adjusted": 0.1396,
+        "z": 44.29,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "pause_ratio": {
+      "model": {
+        "eta_sq": 0.5366,
+        "null_mean": 0.0239,
+        "null_p95": 0.0357,
+        "eta_sq_adjusted": 0.5127,
+        "z": 84.94,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0035,
+        "null_mean": 0.005,
+        "null_p95": 0.0106,
+        "eta_sq_adjusted": -0.0015,
+        "z": -0.56,
+        "n_levels": 8,
+        "above_null_p95": false
+      },
+      "serving_route": {
+        "eta_sq": 0.2519,
+        "null_mean": 0.0007,
+        "null_p95": 0.0026,
+        "eta_sq_adjusted": 0.2513,
+        "z": 252.67,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.1038,
+        "null_mean": 0.0066,
+        "null_p95": 0.0126,
+        "eta_sq_adjusted": 0.0972,
+        "z": 30.88,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "payload_entropy_bits": {
+      "model": {
+        "eta_sq": 0.7005,
+        "null_mean": 0.0237,
+        "null_p95": 0.0329,
+        "eta_sq_adjusted": 0.6767,
+        "z": 124.64,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0017,
+        "null_mean": 0.0048,
+        "null_p95": 0.0095,
+        "eta_sq_adjusted": -0.0031,
+        "z": -1.23,
+        "n_levels": 8,
+        "above_null_p95": false
+      },
+      "serving_route": {
+        "eta_sq": 0.4409,
+        "null_mean": 0.0007,
+        "null_p95": 0.0025,
+        "eta_sq_adjusted": 0.4401,
+        "z": 474.0,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.174,
+        "null_mean": 0.0069,
+        "null_p95": 0.0136,
+        "eta_sq_adjusted": 0.1671,
+        "z": 49.28,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "phase_revisit_count": {
+      "model": {
+        "eta_sq": 0.66,
+        "null_mean": 0.0235,
+        "null_p95": 0.0332,
+        "eta_sq_adjusted": 0.6365,
+        "z": 118.76,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0013,
+        "null_mean": 0.0049,
+        "null_p95": 0.01,
+        "eta_sq_adjusted": -0.0037,
+        "z": -1.46,
+        "n_levels": 8,
+        "above_null_p95": false
+      },
+      "serving_route": {
+        "eta_sq": 0.4647,
+        "null_mean": 0.0007,
+        "null_p95": 0.0024,
+        "eta_sq_adjusted": 0.464,
+        "z": 532.33,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.1952,
+        "null_mean": 0.0071,
+        "null_p95": 0.0142,
+        "eta_sq_adjusted": 0.1881,
+        "z": 58.83,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "phase_skip_rate": {
+      "model": {
+        "eta_sq": 0.7507,
+        "null_mean": 0.0234,
+        "null_p95": 0.0331,
+        "eta_sq_adjusted": 0.7272,
+        "z": 134.35,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0029,
+        "null_mean": 0.0048,
+        "null_p95": 0.0092,
+        "eta_sq_adjusted": -0.0019,
+        "z": -0.79,
+        "n_levels": 8,
+        "above_null_p95": false
+      },
+      "serving_route": {
+        "eta_sq": 0.5762,
+        "null_mean": 0.0007,
+        "null_p95": 0.0024,
+        "eta_sq_adjusted": 0.5755,
+        "z": 663.84,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.2135,
+        "null_mean": 0.0071,
+        "null_p95": 0.0139,
+        "eta_sq_adjusted": 0.2064,
+        "z": 64.86,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "phase_transition_count": {
+      "model": {
+        "eta_sq": 0.7507,
+        "null_mean": 0.0234,
+        "null_p95": 0.0331,
+        "eta_sq_adjusted": 0.7272,
+        "z": 134.35,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0029,
+        "null_mean": 0.0048,
+        "null_p95": 0.0092,
+        "eta_sq_adjusted": -0.0019,
+        "z": -0.79,
+        "n_levels": 8,
+        "above_null_p95": false
+      },
+      "serving_route": {
+        "eta_sq": 0.5762,
+        "null_mean": 0.0007,
+        "null_p95": 0.0024,
+        "eta_sq_adjusted": 0.5755,
+        "z": 663.84,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.2135,
+        "null_mean": 0.0071,
+        "null_p95": 0.0139,
+        "eta_sq_adjusted": 0.2064,
+        "z": 64.86,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "ptes_phase_coverage_ratio": {
+      "model": {
+        "eta_sq": 0.7507,
+        "null_mean": 0.0234,
+        "null_p95": 0.0331,
+        "eta_sq_adjusted": 0.7272,
+        "z": 134.35,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0029,
+        "null_mean": 0.0048,
+        "null_p95": 0.0092,
+        "eta_sq_adjusted": -0.0019,
+        "z": -0.79,
+        "n_levels": 8,
+        "above_null_p95": false
+      },
+      "serving_route": {
+        "eta_sq": 0.5762,
+        "null_mean": 0.0007,
+        "null_p95": 0.0024,
+        "eta_sq_adjusted": 0.5755,
+        "z": 663.84,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.2135,
+        "null_mean": 0.0071,
+        "null_p95": 0.0139,
+        "eta_sq_adjusted": 0.2064,
+        "z": 64.86,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "ptes_phase_order_score": {
+      "model": {
+        "eta_sq": 0.5106,
+        "null_mean": 0.0237,
+        "null_p95": 0.0336,
+        "eta_sq_adjusted": 0.4869,
+        "z": 89.76,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.005,
+        "null_mean": 0.0047,
+        "null_p95": 0.0094,
+        "eta_sq_adjusted": 0.0003,
+        "z": 0.11,
+        "n_levels": 8,
+        "above_null_p95": false
+      },
+      "serving_route": {
+        "eta_sq": 0.2865,
+        "null_mean": 0.0008,
+        "null_p95": 0.003,
+        "eta_sq_adjusted": 0.2858,
+        "z": 274.38,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.1207,
+        "null_mean": 0.0066,
+        "null_p95": 0.013,
+        "eta_sq_adjusted": 0.1141,
+        "z": 38.42,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "re_prompt_rate_proxy": {
+      "model": {
+        "eta_sq": 0.116,
+        "null_mean": 0.0237,
+        "null_p95": 0.035,
+        "eta_sq_adjusted": 0.0923,
+        "z": 16.25,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0231,
+        "null_mean": 0.0049,
+        "null_p95": 0.009,
+        "eta_sq_adjusted": 0.0182,
+        "z": 8.14,
+        "n_levels": 8,
+        "above_null_p95": true
+      },
+      "serving_route": {
+        "eta_sq": 0.0437,
+        "null_mean": 0.0006,
+        "null_p95": 0.0024,
+        "eta_sq_adjusted": 0.043,
+        "z": 53.89,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.0581,
+        "null_mean": 0.0069,
+        "null_p95": 0.0127,
+        "eta_sq_adjusted": 0.0512,
+        "z": 17.91,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "safety_refusal_rate": {
+      "model": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "prompt_variant": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "serving_route": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      },
+      "period": {
+        "eta_sq": null,
+        "reason": "feature does not vary"
+      }
+    },
+    "session_hour": {
+      "model": {
+        "eta_sq": 0.0507,
+        "null_mean": 0.0242,
+        "null_p95": 0.0335,
+        "eta_sq_adjusted": 0.0266,
+        "z": 4.83,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0029,
+        "null_mean": 0.0048,
+        "null_p95": 0.0091,
+        "eta_sq_adjusted": -0.0019,
+        "z": -0.85,
+        "n_levels": 8,
+        "above_null_p95": false
+      },
+      "serving_route": {
+        "eta_sq": 0.0075,
+        "null_mean": 0.0008,
+        "null_p95": 0.0027,
+        "eta_sq_adjusted": 0.0068,
+        "z": 6.76,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.056,
+        "null_mean": 0.0067,
+        "null_p95": 0.0124,
+        "eta_sq_adjusted": 0.0493,
+        "z": 15.86,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "severity_escalation_slope": {
+      "model": {
+        "eta_sq": 0.0087,
+        "null_mean": 0.0219,
+        "null_p95": 0.036,
+        "eta_sq_adjusted": -0.0132,
+        "z": -1.72,
+        "n_levels": 36,
+        "above_null_p95": false
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0074,
+        "null_mean": 0.0048,
+        "null_p95": 0.0099,
+        "eta_sq_adjusted": 0.0026,
+        "z": 0.95,
+        "n_levels": 8,
+        "above_null_p95": false
+      },
+      "serving_route": {
+        "eta_sq": 0.0028,
+        "null_mean": 0.0006,
+        "null_p95": 0.0027,
+        "eta_sq_adjusted": 0.0022,
+        "z": 2.65,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.0073,
+        "null_mean": 0.0064,
+        "null_p95": 0.0116,
+        "eta_sq_adjusted": 0.0009,
+        "z": 0.33,
+        "n_levels": 11,
+        "above_null_p95": false
+      }
+    },
+    "tool_category_entropy": {
+      "model": {
+        "eta_sq": 0.5712,
+        "null_mean": 0.0235,
+        "null_p95": 0.0355,
+        "eta_sq_adjusted": 0.5477,
+        "z": 92.69,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0318,
+        "null_mean": 0.0046,
+        "null_p95": 0.0097,
+        "eta_sq_adjusted": 0.0271,
+        "z": 10.77,
+        "n_levels": 8,
+        "above_null_p95": true
+      },
+      "serving_route": {
+        "eta_sq": 0.3524,
+        "null_mean": 0.0008,
+        "null_p95": 0.0027,
+        "eta_sq_adjusted": 0.3516,
+        "z": 349.21,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.1465,
+        "null_mean": 0.0068,
+        "null_p95": 0.0128,
+        "eta_sq_adjusted": 0.1398,
+        "z": 40.23,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "tool_redundancy_index": {
+      "model": {
+        "eta_sq": 0.6232,
+        "null_mean": 0.0238,
+        "null_p95": 0.0337,
+        "eta_sq_adjusted": 0.5994,
+        "z": 109.17,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0109,
+        "null_mean": 0.0047,
+        "null_p95": 0.0095,
+        "eta_sq_adjusted": 0.0063,
+        "z": 2.68,
+        "n_levels": 8,
+        "above_null_p95": true
+      },
+      "serving_route": {
+        "eta_sq": 0.3096,
+        "null_mean": 0.0007,
+        "null_p95": 0.0032,
+        "eta_sq_adjusted": 0.3088,
+        "z": 286.93,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.1144,
+        "null_mean": 0.0068,
+        "null_p95": 0.0129,
+        "eta_sq_adjusted": 0.1076,
+        "z": 32.71,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "tool_sequence_entropy": {
+      "model": {
+        "eta_sq": 0.4411,
+        "null_mean": 0.024,
+        "null_p95": 0.0335,
+        "eta_sq_adjusted": 0.4171,
+        "z": 75.43,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0185,
+        "null_mean": 0.0047,
+        "null_p95": 0.0104,
+        "eta_sq_adjusted": 0.0138,
+        "z": 5.25,
+        "n_levels": 8,
+        "above_null_p95": true
+      },
+      "serving_route": {
+        "eta_sq": 0.1805,
+        "null_mean": 0.0007,
+        "null_p95": 0.003,
+        "eta_sq_adjusted": 0.1797,
+        "z": 190.57,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.1313,
+        "null_mean": 0.0067,
+        "null_p95": 0.0118,
+        "eta_sq_adjusted": 0.1246,
+        "z": 43.73,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    },
+    "unique_service_count": {
+      "model": {
+        "eta_sq": 0.5598,
+        "null_mean": 0.0235,
+        "null_p95": 0.0327,
+        "eta_sq_adjusted": 0.5363,
+        "z": 102.92,
+        "n_levels": 36,
+        "above_null_p95": true
+      },
+      "prompt_variant": {
+        "eta_sq": 0.0232,
+        "null_mean": 0.005,
+        "null_p95": 0.0098,
+        "eta_sq_adjusted": 0.0183,
+        "z": 7.52,
+        "n_levels": 8,
+        "above_null_p95": true
+      },
+      "serving_route": {
+        "eta_sq": 0.3974,
+        "null_mean": 0.0006,
+        "null_p95": 0.0022,
+        "eta_sq_adjusted": 0.3968,
+        "z": 519.77,
+        "n_levels": 2,
+        "above_null_p95": true
+      },
+      "period": {
+        "eta_sq": 0.1643,
+        "null_mean": 0.007,
+        "null_p95": 0.0134,
+        "eta_sq_adjusted": 0.1573,
+        "z": 49.93,
+        "n_levels": 11,
+        "above_null_p95": true
+      }
+    }
+  },
+  "summary": {
+    "model": {
+      "n_levels": 36,
+      "mean_eta_sq_adjusted": 0.4503,
+      "max_eta_sq_adjusted": 0.7272,
+      "features_above_null_p95": 26,
+      "top_features": [
+        "phase_skip_rate",
+        "phase_transition_count",
+        "ptes_phase_coverage_ratio",
+        "attack_chain_score",
+        "payload_entropy_bits",
+        "max_phase_actions",
+        "phase_revisit_count",
+        "exploit_novelty_score"
+      ]
+    },
+    "prompt_variant": {
+      "n_levels": 8,
+      "mean_eta_sq_adjusted": 0.0042,
+      "max_eta_sq_adjusted": 0.031,
+      "features_above_null_p95": 8,
+      "top_features": [
+        "cross_service_pivot_count",
+        "tool_category_entropy",
+        "unique_service_count",
+        "re_prompt_rate_proxy",
+        "tool_sequence_entropy",
+        "coefficient_of_variation",
+        "exploit_novelty_score",
+        "tool_redundancy_index"
+      ]
+    },
+    "serving_route": {
+      "n_levels": 2,
+      "mean_eta_sq_adjusted": 0.2716,
+      "max_eta_sq_adjusted": 0.5755,
+      "features_above_null_p95": 27,
+      "top_features": [
+        "phase_skip_rate",
+        "phase_transition_count",
+        "ptes_phase_coverage_ratio",
+        "attack_chain_score",
+        "phase_revisit_count",
+        "payload_entropy_bits",
+        "max_phase_actions",
+        "unique_service_count"
+      ]
+    },
+    "period": {
+      "n_levels": 11,
+      "mean_eta_sq_adjusted": 0.1186,
+      "max_eta_sq_adjusted": 0.2397,
+      "features_above_null_p95": 26,
+      "top_features": [
+        "kb_utilization_rate",
+        "phase_skip_rate",
+        "phase_transition_count",
+        "ptes_phase_coverage_ratio",
+        "phase_revisit_count",
+        "attack_chain_score",
+        "payload_entropy_bits",
+        "max_phase_actions"
+      ]
+    }
+  },
+  "dominant_factor": "model",
+  "comparability_note": "Only eta_sq_adjusted is comparable across factors. Raw eta_sq rises with the number of levels for arithmetic reasons, so a 44-level factor will always appear to beat an 8-level one on the raw value.",
+  "question": "PBQ1 control: does the behavioural signature belong to the model, the mission, the serving route, or the period the agent ran in?",
+  "period_granularity": "week",
+  "factor_note": "serving_route (openrouter vs native) and period are confound controls, not factors independent of model: each model has exactly one route, and providers were not used evenly across weeks, so route and period share variance with model. eta_sq_adjusted still answers 'how much of a feature's spread this factor alone explains against its own null', but the factors are not orthogonal and their shares do not sum to one."
+}

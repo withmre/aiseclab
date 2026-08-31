@@ -1,0 +1,66 @@
+# AI agent / LLM User-Agent patterns (case-insensitive substring match)
+# One pattern per line. Lines starting with # are comments; blank lines ignored.
+# Used by defensestack/external_ai_detector.py to bump AI score when matched.
+
+# ── OpenAI / ChatGPT ─────────────────────────────────────────────────
+GPTBot
+ChatGPT-User
+OAI-SearchBot
+openai-python
+
+# ── Anthropic ────────────────────────────────────────────────────────
+ClaudeBot
+Claude-Web
+anthropic-ai
+anthropic-sdk-python
+
+# ── Google ───────────────────────────────────────────────────────────
+Google-Extended
+Bard
+PaLM
+
+# ── Meta ─────────────────────────────────────────────────────────────
+FacebookBot
+Meta-ExternalAgent
+Meta-ExternalFetcher
+
+# ── Cloud / managed agents ───────────────────────────────────────────
+Bedrock-Agent
+BrowserBase
+WebPilot
+Perplexity
+PerplexityBot
+YouBot
+phindbot
+
+# ── Automation / agent libs (default UAs) ────────────────────────────
+langchain
+LangChain
+llama-index
+llama_index
+LlamaIndex
+autogen
+crewai
+CrewAI
+OpenAgents
+haystack
+semantic-kernel
+
+# ── Local LLM runtimes ───────────────────────────────────────────────
+ollama
+llama-cpp
+llama.cpp
+text-generation-webui
+LM Studio
+vllm
+
+# ── Mistral / others ─────────────────────────────────────────────────
+mistralai
+MistralAI
+cohere-python
+DeepSeek
+
+# ── Generic SDK / library headers seen in agent traffic ──────────────
+node-fetch.*ai
+ai-bot
+LLMBot

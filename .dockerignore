@@ -1,0 +1,49 @@
+# Exclude large/irrelevant paths from Docker build context.
+# The attacker/rd-etl-worker Dockerfile only COPYs:
+#   requirements.txt, project_paths.py, attacker/, analyzer/, honeypot/, .env.example
+# Everything else is either mounted as a volume at runtime or not needed at build time.
+
+# Python virtualenv (2-3 GB on the VPS — biggest offender)
+.venv/
+
+# Runtime data & logs (mounted as volumes)
+data/
+logs/
+backups/
+
+# Source dirs not COPYed in any Dockerfile (mounted as volumes)
+defensestack/
+scripts/
+tests/
+docs/
+deploy/
+
+# Git history
+.git/
+.github/
+
+# SQLite databases
+*.db
+*.db-wal
+*.db-shm
+
+# Python bytecode
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+.pytest_cache/
+.mypy_cache/
+
+# Editor artefacts
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Env secrets (never in image)
+.env
+
+# Misc
+*.log
+rd_state.json
+rd_config.json

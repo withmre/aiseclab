@@ -1,0 +1,423 @@
+{% extends "base.html" %}
+{% block title %}{{ t('CTI') }}{% endblock %}
+
+{% block breadcrumbs %}
+{% import "_ui.html" as ui with context %}
+{{ ui.crumb('fa-spider', 'CTI', [{'href': '/', 'label': 'Dashboard'}]) }}
+{% endblock %}
+
+{% block content %}
+<div class="page-shell-compact">
+{% import "_ui.html" as ui with context %}
+{% call ui.page_head('Cyber Threat Intelligence', sub=t('IP enrichment · AbuseIPDB · Shodan · MITRE ATT&CK · STIX/MISP/CSV exports'), icon='fa-spider') %}
+    <span class="last-updated" id="last-updated">{{ t('Loading…') }}</span>
+    <span class="badge badge-outline" id="cti-quota-chip" title="{{ t('External CTI quota usage today') }}">{{ t('CTI quota …') }}</span>
+    <a href="/api/cti/export/csv" target="_blank" class="btn btn-outline btn-sm">
+      <i class="fas fa-file-csv"></i> {{ t('Export CSV') }}
+    </a>
+{% endcall %}
+
+<!-- ── Global Stats ─────────────────────────────────────────────────── -->
+<div class="stats-grid" id="cti-stats-grid">
+  <div class="stat-card">
+    <span class="stat-label">{{ t('Unique Attackers') }}</span>
+    <span class="stat-value text-danger" id="cti-unique">–</span>
+    <span class="stat-trend">{{ t('Last') }} <span id="cti-window">24</span>h</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">{{ t('Total Events') }}</span>
+    <span class="stat-value text-warning" id="cti-events">–</span>
+    <span class="stat-trend">{{ t('Correlated across sources') }}</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">{{ t('Multi-Vector') }}</span>
+    <span class="stat-value text-danger" id="cti-multi">–</span>
+    <span class="stat-trend">{{ t('≥2 sources hit') }}</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">{{ t('Top Country') }}</span>
+    <span class="stat-value" id="cti-top-country">–</span>
+    <span class="stat-trend"><span id="cti-top-country-count">0</span> {{ t('IPs') }}</span>
+  </div>
+</div>
+
+<!-- ── Top Charts ───────────────────────────────────────────────────── -->
+<div class="data-card">
+  <div class="card-header">
+    <h3><i class="fas fa-globe"></i> {{ t('Threat Landscape') }}</h3>
+    <span class="cell-note">{{ t('Countries · techniques · tactics for the current window') }}</span>
+  </div>
+  <div class="landscape-body">
+    <div class="landscape-pane">
+      <div class="pane-label">{{ t('Top Countries') }}</div>
+      <div id="cti-top-countries" class="country-stack">
+        <span class="loading-inline">{{ t('Loading…') }}</span>
+      </div>
+    </div>
+    <div class="landscape-pane">
+      <div class="pane-label">{{ t('Top Techniques') }}</div>
+      <div id="cti-top-techniques" class="stack-gap-sm">
+        <span class="loading-inline">{{ t('Loading…') }}</span>
+      </div>
+    </div>
+    <div class="landscape-pane">
+      <div class="pane-label">{{ t('Top Tactics') }}</div>
+      <div id="cti-top-tactics" class="stack-gap-sm">
+        <span class="loading-inline">{{ t('Loading…') }}</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Filters ──────────────────────────────────────────────────────── -->
+<div class="toolbar-card">
+  <div class="btn-group">
+    <input type="text" id="cti-filter" class="filter-input" placeholder="{{ t('Filter by IP, country, technique…') }}">
+    <select id="cti-threat-filter" class="filter-input">
+      <option value="">{{ t('All levels') }}</option>
+      <option value="critical">{{ t('Critical') }}</option>
+      <option value="high">{{ t('High') }}</option>
+      <option value="medium">{{ t('Medium') }}</option>
+      <option value="low">{{ t('Low') }}</option>
+    </select>
+    <select id="cti-country-filter" class="filter-input">
+      <option value="">{{ t('All countries') }}</option>
+    </select>
+    <select id="cti-ai-filter" class="filter-input">
+      <option value="">{{ t('All AI levels') }}</option>
+      <option value="high">{{ t('AI Agent (>=70)') }}</option>
+      <option value="medium">{{ t('Suspected (40-69)') }}</option>
+      <option value="low">{{ t('Likely human (<40)') }}</option>
+    </select>
+    <span class="cell-note" id="cti-match-count"></span>
+  </div>
+</div>
+
+<!-- ── Attacker Table ───────────────────────────────────────────────── -->
+<div class="data-card">
+  <div class="card-header">
+    <h3><i class="fas fa-crosshairs"></i> {{ t('Enriched Attacker Profiles') }}</h3>
+    <span class="badge badge-info" id="cti-profile-count">{{ t('0 profiles') }}</span>
+  </div>
+  <div class="scroll-panel">
+    <table>
+      <thead>
+        <tr>
+          <th data-tooltip="{{ t('Attacker IPv4 address') }}">{{ t('IP Address') }}</th>
+          <th data-tooltip="{{ t('Geolocation enrichment') }}">{{ t('Country') }}</th>
+          <th data-tooltip="{{ t('Aggregated threat level') }}">{{ t('Threat Level') }}</th>
+          <th data-tooltip="{{ t('AI behavioral score (sorted desc)') }}">{{ t('AI Score') }}</th>
+          <th data-tooltip="{{ t('Total events in window') }}">{{ t('Events') }}</th>
+          <th data-tooltip="{{ t('Detected data sources') }}">{{ t('Sources') }}</th>
+          <th data-tooltip="{{ t('Multi-vector confirmation') }}">{{ t('Multi-Vector') }}</th>
+          <th data-tooltip="{{ t('Mapped MITRE ATT&CK techniques') }}">{{ t('MITRE Techniques') }}</th>
+          <th data-tooltip="{{ t('AbuseIPDB confidence score') }}">{{ t('Abuse Score') }}</th>
+          <th data-tooltip="{{ t('Available actions') }}">{{ t('Actions') }}</th>
+        </tr>
+      </thead>
+      <tbody id="cti-profiles-body">
+        <tr><td colspan="10" class="loading-cell">{{ t('Loading profiles…') }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <!-- Pagination -->
+  <div class="table-footer-bar">
+    <span class="cell-note" id="cti-page-info"></span>
+    <div class="pagination" id="cti-pagination"></div>
+  </div>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+var ctiState = {
+  profiles: [],
+  topCountries: [],
+  perPage: 15,
+  currentPage: 1
+};
+
+// escapeHtml is defined globally in base.html <head>.
+
+function safeNumber(value, fallback) {
+  var number = Number(value);
+  return Number.isFinite(number) ? number : (fallback || 0);
+}
+
+function renderCTI(cti) {
+  ctiState.profiles = cti.profiles || [];
+  ctiState.topCountries = cti.top_countries || [];
+
+  // Stats
+  document.getElementById('cti-unique').textContent = cti.total_unique_attackers || 0;
+  document.getElementById('cti-events').textContent = cti.total_events || 0;
+  document.getElementById('cti-multi').textContent = cti.multi_vector_count || 0;
+  document.getElementById('cti-window').textContent = cti.window_hours || 24;
+
+  var topCountry = (cti.top_countries && cti.top_countries[0]) || null;
+  document.getElementById('cti-top-country').textContent = topCountry ? topCountry.country : '–';
+  document.getElementById('cti-top-country-count').textContent = topCountry ? topCountry.count : 0;
+
+  // Top countries chart
+  var countriesEl = document.getElementById('cti-top-countries');
+  if (cti.top_countries && cti.top_countries.length) {
+    var maxC = cti.top_countries[0].count || 1;
+    countriesEl.innerHTML = cti.top_countries.map(function(item) {
+      var w = maxC > 0 ? Math.round(item.count / maxC * 100) : 0;
+      return '<div class="country-row"><div class="split-row text-12"><span>' + escapeHtml(item.country) + '</span><span class="mono">' + safeNumber(item.count) + '</span></div><div class="progress-bar"><div class="progress-fill" style="width:' + w + '%; background:var(--accent);"></div></div></div>';
+    }).join('');
+  } else {
+    countriesEl.innerHTML = '<span class="loading-inline">No geographic data</span>';
+  }
+
+  // Top techniques
+  var techEl = document.getElementById('cti-top-techniques');
+  if (cti.top_techniques && cti.top_techniques.length) {
+    techEl.innerHTML = cti.top_techniques.map(function(item) {
+      return '<div class="split-row"><span class="badge badge-warning text-10">' + escapeHtml(item.technique) + '</span><span class="mono cell-note">' + safeNumber(item.count) + '</span></div>';
+    }).join('');
+  } else {
+    techEl.innerHTML = '<span class="loading-inline">No MITRE techniques</span>';
+  }
+
+  // Top tactics
+  var tacEl = document.getElementById('cti-top-tactics');
+  if (cti.top_tactics && cti.top_tactics.length) {
+    tacEl.innerHTML = cti.top_tactics.map(function(item) {
+      return '<div class="split-row"><span class="badge badge-info text-10">' + escapeHtml(item.tactic) + '</span><span class="mono cell-note">' + safeNumber(item.count) + '</span></div>';
+    }).join('');
+  } else {
+    tacEl.innerHTML = '<span class="loading-inline">No tactics mapped</span>';
+  }
+
+  // Country filter dropdown
+  var countryFilter = document.getElementById('cti-country-filter');
+  if (countryFilter) {
+    var selected = countryFilter.value;
+    var options = '<option value="">All countries</option>';
+    (cti.top_countries || []).forEach(function(c) {
+      options += '<option value="' + escapeHtml(c.country) + '">' + escapeHtml(c.country) + '</option>';
+    });
+    countryFilter.innerHTML = options;
+    countryFilter.value = selected;
+  }
+
+  // Profiles table
+  document.getElementById('cti-profile-count').textContent = (cti.profiles || []).length + ' profiles';
+  var tbody = document.getElementById('cti-profiles-body');
+  if (cti.profiles && cti.profiles.length) {
+    tbody.innerHTML = cti.profiles.map(function(p) {
+      var enc = p.enrichment || {};
+      var sourcesHtml = '';
+      if (p.sources) {
+        for (var src in p.sources) {
+          sourcesHtml += '<span class="badge badge-outline text-9">' + escapeHtml(src) + ':' + safeNumber(p.sources[src]) + '</span> ';
+        }
+      }
+      var mitreHtml = '';
+      var mitre = p.mitre_techniques || [];
+      mitre.slice(0, 3).forEach(function(t) {
+        mitreHtml += '<span class="badge badge-warning text-9">' + escapeHtml(t) + '</span> ';
+      });
+      if (mitre.length > 3) {
+        mitreHtml += '<span class="text-dim">+' + (mitre.length - 3) + '</span>';
+      }
+      var abuse = enc.abuse_score;
+      var abuseHtml = (abuse !== undefined && abuse !== null)
+        ? '<span class="' + (abuse > 50 ? 'text-danger' : (abuse > 25 ? 'text-warning' : 'text-success')) + '">' + safeNumber(abuse) + '</span>'
+        : '–';
+      var threatBadge = p.threat_level === 'critical' ? 'danger' : (p.threat_level === 'high' ? 'warning' : (p.threat_level === 'medium' ? 'info' : 'success'));
+      var aiAnalysis = p.ai_analysis || {};
+      var aiScore = Math.max(0, Math.min(100, safeNumber(aiAnalysis.ai_score)));
+      var aiLabel = aiAnalysis.label || 'low';
+      var aiBadge = aiLabel === 'high' ? 'danger' : (aiLabel === 'medium' ? 'warning' : 'outline');
+      var aiBarColor = aiScore >= 70 ? 'var(--danger)' : (aiScore >= 40 ? 'var(--warning)' : 'var(--success)');
+      var aiCellHtml = '<div class="score-wrapper" title="Label: ' + escapeHtml(aiLabel) + ', confidence: ' + escapeHtml(aiAnalysis.confidence || 0) + '">' +
+                       '<div class="progress-bar score-mini"><div class="progress-fill" style="width:' + aiScore + '%; background:' + aiBarColor + ';"></div></div>' +
+                       '<span class="badge badge-' + aiBadge + ' text-9">' + aiScore + '%</span></div>';
+      var ip = String(p.ip || '');
+      var profileText = (ip + ' ' + (enc.country || '') + ' ' + (enc.city || '') + ' ' + mitre.join(' ')).trim();
+      return '<tr class="cti-row"' +
+        ' data-text="' + escapeHtml(profileText) + '"' +
+        ' data-threat="' + escapeHtml(p.threat_level || '') + '"' +
+        ' data-ai-score="' + aiScore + '"' +
+        ' data-ai-label="' + escapeHtml(aiLabel) + '"' +
+        ' data-country="' + escapeHtml(enc.country || '') + '">' +
+        '<td class="mono text-12"><a href="/cti/attacker/' + encodeURIComponent(ip) + '">' + escapeHtml(ip) + '</a></td>' +
+        '<td class="text-12">' + escapeHtml(enc.country || '–') + (enc.city ? ' <span class="text-dim text-10">(' + escapeHtml(enc.city) + ')</span>' : '') + '</td>' +
+        '<td><span class="badge badge-' + threatBadge + ' text-9">' + escapeHtml((p.threat_level || '').toUpperCase()) + '</span></td>' +
+        '<td>' + aiCellHtml + '</td>' +
+        '<td class="mono text-12">' + (p.event_count_7d || 0) + '</td>' +
+        '<td class="text-10">' + sourcesHtml + '</td>' +
+        '<td style="text-align:center;">' + (p.multi_vector ? '<i class="fas fa-check-circle text-danger text-12"></i>' : '<span class="null-value">' + window.NULL_GLYPH + '</span>') + '</td>' +
+        '<td class="text-10">' + mitreHtml + '</td>' +
+        '<td class="mono text-11">' + abuseHtml + '</td>' +
+        '<td><span class="table-actions"><a href="/cti/attacker/' + encodeURIComponent(ip) + '" class="btn btn-outline btn-sm" title="Open profile"><i class="fas fa-eye"></i></a>' +
+        '<a href="/api/cti/export/stix/' + encodeURIComponent(ip) + '" target="_blank" rel="noopener" class="btn btn-outline btn-sm" title="STIX"><i class="fas fa-code"></i></a></span></td>' +
+        '</tr>';
+    }).join('');
+  } else {
+    tbody.innerHTML = '<tr><td colspan="10"><div class="empty-state">' +
+      'No attacker profiles found in the last ' + (cti.window_hours || 24) + 'h. ' +
+      '<span class="text-dim">Run <code>python -m defensestack.cti_engine</code> to build the correlation index.</span>' +
+      '</div></td></tr>';
+  }
+
+  // Timestamp
+  var gen = cti.generated_at || '';
+  document.getElementById('last-updated').textContent = gen.slice(0, 19) + ' UTC';
+
+  // Re-bind filters + pagination
+  bindCTIFilters();
+}
+
+function bindCTIFilters() {
+  var textFilter = document.getElementById('cti-filter');
+  var threatFilter = document.getElementById('cti-threat-filter');
+  var countryFilter = document.getElementById('cti-country-filter');
+  var aiFilter = document.getElementById('cti-ai-filter');
+  var allRows = Array.from(document.querySelectorAll('.cti-row'));
+  var matchCount = document.getElementById('cti-match-count');
+  var pageInfo = document.getElementById('cti-page-info');
+  var pagination = document.getElementById('cti-pagination');
+  var perPage = ctiState.perPage;
+  var currentPage = 1;
+
+  function getFilteredRows() {
+    var text = (textFilter ? textFilter.value : '').toLowerCase();
+    var threat = threatFilter ? threatFilter.value : '';
+    var country = countryFilter ? countryFilter.value : '';
+    var aiLvl = aiFilter ? aiFilter.value : '';
+    return allRows.filter(function(row) {
+      var rowText = (row.dataset.text || '').toLowerCase();
+      var rowThreat = row.dataset.threat || '';
+      var rowCountry = row.dataset.country || '';
+      var rowAi = row.dataset.aiLabel || 'low';
+      return (!text || rowText.includes(text)) &&
+             (!threat || rowThreat === threat) &&
+             (!country || rowCountry === country) &&
+             (!aiLvl || rowAi === aiLvl);
+    });
+  }
+
+  function renderPage(rows, page) {
+    currentPage = page;
+    var totalPages = Math.max(1, Math.ceil(rows.length / perPage));
+    page = Math.max(1, Math.min(page, totalPages));
+    var start = (page - 1) * perPage;
+    var end = start + perPage;
+    allRows.forEach(function(r) { r.style.display = 'none'; });
+    rows.forEach(function(r, i) {
+      if (i >= start && i < end) r.style.display = '';
+    });
+    if (pageInfo) pageInfo.textContent = 'Page ' + page + ' of ' + totalPages + ' (' + rows.length + ' profiles)';
+    renderPagination(totalPages, page);
+  }
+
+  function renderPagination(totalPages, activePage) {
+    if (!pagination) return;
+    // A single page (or an empty table) needs no Prev/1/Next controls; the
+    // "Page 1 of 1" line in the footer bar already states it.
+    pagination.hidden = totalPages <= 1;
+    if (pagination.hidden) {
+      pagination.innerHTML = '';
+      return;
+    }
+    var html = '';
+    html += '<button ' + (activePage === 1 ? 'disabled' : '') + ' data-page="' + (activePage - 1) + '">← Prev</button>';
+    for (var i = 1; i <= totalPages; i++) {
+      if (i === 1 || i === totalPages || (i >= activePage - 1 && i <= activePage + 1)) {
+        html += '<button class="' + (i === activePage ? 'active' : '') + '" data-page="' + i + '">' + i + '</button>';
+      } else if (i === activePage - 2 || i === activePage + 2) {
+        html += '<span class="text-dim text-12">…</span>';
+      }
+    }
+    html += '<button ' + (activePage === totalPages ? 'disabled' : '') + ' data-page="' + (activePage + 1) + '">Next →</button>';
+    pagination.innerHTML = html;
+    pagination.querySelectorAll('button[data-page]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        renderPage(getFilteredRows(), parseInt(this.dataset.page, 10));
+      });
+    });
+  }
+
+  function applyFilters() {
+    var rows = getFilteredRows();
+    if (matchCount) matchCount.textContent = rows.length + ' matching';
+    renderPage(rows, 1);
+  }
+
+  if (textFilter) {
+    textFilter.removeEventListener('input', applyFilters);
+    textFilter.addEventListener('input', applyFilters);
+  }
+  if (threatFilter) {
+    threatFilter.removeEventListener('change', applyFilters);
+    threatFilter.addEventListener('change', applyFilters);
+  }
+  if (countryFilter) {
+    countryFilter.removeEventListener('change', applyFilters);
+    countryFilter.addEventListener('change', applyFilters);
+  }
+  if (aiFilter) {
+    aiFilter.removeEventListener('change', applyFilters);
+    aiFilter.addEventListener('change', applyFilters);
+  }
+  applyFilters();
+}
+
+var _ctiRefreshing = false;
+var _ctiWarmupTimer = null;
+async function loadCTI() {
+  if (_ctiRefreshing) return;
+  _ctiRefreshing = true;
+  try {
+    var resp = await fetch('/api/cti/summary');
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    var data = await resp.json();
+    if (data.error) throw new Error(data.error);
+    if (data.computing) {
+      document.getElementById('last-updated').textContent = 'Preparing current CTI snapshot…';
+      if (!_ctiWarmupTimer) {
+        _ctiWarmupTimer = window.setTimeout(function() {
+          _ctiWarmupTimer = null;
+          loadCTI();
+        }, 3000);
+      }
+      return;
+    }
+    renderCTI(data);
+  } catch (e) {
+    window.showToast && window.showToast('Failed to load CTI data: ' + e.message, 'error');
+    console.error('CTI load error', e);
+  } finally {
+    _ctiRefreshing = false;
+  }
+}
+
+function loadCtiQuota() {
+  var chip = document.getElementById('cti-quota-chip');
+  if (!chip) return;
+  fetch('/api/cti/quota')
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(q) {
+      if (!q) { chip.textContent = 'quota –'; return; }
+      var ab = q.abuseipdb || {};
+      var sh = q.shodan || {};
+      chip.textContent = 'AbuseIPDB ' + (ab.used_today || 0) + '/' + (ab.daily_limit || 0)
+                       + ' · Shodan ' + (sh.used_today || 0) + '/' + (sh.daily_limit || 0)
+                       + ' (mo ' + (sh.used_month || 0) + '/' + (sh.monthly_limit || 0) + ')';
+    })
+    .catch(function() { chip.textContent = 'quota –'; });
+}
+
+// Initial load
+loadCTI();
+loadCtiQuota();
+
+// Auto-refresh every 60s
+setInterval(loadCTI, 60000);
+setInterval(loadCtiQuota, 60000);
+</script>
+{% endblock %}

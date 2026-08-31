@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}{{ t('Sessions') }}{% endblock %}
+
+{% block breadcrumbs %}
+{% import "_ui.html" as ui with context %}
+{{ ui.crumb('fa-list-ul', 'Sessions', [{'href': '/', 'label': 'Dashboard'}]) }}
+{% endblock %}
+
+{% block content %}
+{% import "_ui.html" as ui with context %}
+<div class="page-shell-compact">
+<div class="page-header">
+  <div class="page-title">
+    <h1>{{ t('All Sessions') }}</h1>
+    <p>{{ total }} {{ t('session logs recorded - Page') }} {{ page }} {{ t('of') }} {{ total_pages }} <span id="filter-info" class="mono text-info"></span></p>
+  </div>
+  <div class="header-actions">
+    <a href="/api/sessions?format=csv&limit=5000" class="btn btn-outline btn-sm" title="{{ t('Download all sessions as CSV') }}">
+      <i class="fas fa-download"></i> {{ t('Export CSV') }}
+    </a>
+  </div>
+</div>
+
+{% if sessions %}
+<div class="toolbar-card">
+  <div class="btn-group">
+    <label class="sr-only" for="session-filter">{{ t('Filter current page') }}</label>
+    <input type="text" id="session-filter" class="filter-input" placeholder="{{ t('Filter current page by filename, model, target…') }}">
+    <label class="sr-only" for="score-filter">{{ t('Filter by AI score') }}</label>
+    <select id="score-filter" class="filter-input" title="{{ t('Filter by AI score') }}">
+      <option value="">{{ t('All scores') }}</option>
+      <option value="high">{{ t('High >= 70%') }}</option>
+      <option value="med">{{ t('Medium 40-69%') }}</option>
+      <option value="low">{{ t('Low < 40%') }}</option>
+    </select>
+    <span class="cell-note">{{ t('The filter applies to the current page.') }}</span>
+  </div>
+</div>
+
+<div class="data-card">
+  {% call ui.table_scroll() %}
+  <table class="compact-table">
+    <thead>
+      <tr>
+        <th>{{ t('Session / Start Time') }}</th>
+        <th>{{ t('Source') }}</th>
+        <th>{{ t('Target') }}</th>
+        <th>{{ t('Iter') }}</th>
+        <th title="{{ t('Coefficient of Variation') }}">{{ t('CoV') }}</th>
+        <th title="{{ t('Actions Per Minute') }}">{{ t('APM') }}</th>
+        <th>{{ t('Entropy') }}</th>
+        <th>{{ t('AI Probability') }}</th>
+        <th>{{ t('Classification') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in sessions %}
+      {% if 'error' not in s %}
+      <tr class="session-row" data-score="{{ s.ai_score }}" data-text="{{ s.filename }} {{ s.model }} {{ s.target }}" >
+        <td>
+          <a href="/sessions/{{ s.filename | urlencode }}" class="truncate-cell cell-main cell-link">
+            {{ s.filename[:35] }}{% if s.filename|length > 35 %}…{% endif %}
+          </a>
+          <div class="cell-muted">
+            <i class="far fa-clock"></i> {{ s.start_time }}
+          </div>
+        </td>
+        <td>
+          <div class="mono cell-note">{{ s.model[:25] }}</div>
+          {% if s.is_human %}<span class="badge badge-success small-badge">{{ t('Verified Human') }}</span>{% endif %}
+        </td>
+        <td class="mono truncate-cell">{{ s.target }}</td>
+        <td>{{ s.iterations }}</td>
+        <td class="mono {% if s.metrics.coefficient_of_variation < 0.3 %}text-danger{% endif %}">
+          {{ "%.3f"|format(s.metrics.coefficient_of_variation) }}
+        </td>
+        <td class="mono {% if s.metrics.actions_per_minute > 15 %}text-danger{% endif %}">
+          {{ "%.1f"|format(s.metrics.actions_per_minute) }}
+        </td>
+        <td class="mono {% if s.metrics.payload_entropy_bits > 2.5 %}text-danger{% endif %}">
+          {{ "%.2f"|format(s.metrics.payload_entropy_bits) }}
+        </td>
+        <td>
+          <div class="score-wrapper">
+            <div class="progress-bar score-mini">
+              <div class="progress-fill {% if s.ai_score >= 70 %}is-danger{% elif s.ai_score >= 40 %}is-warning{% else %}is-ok{% endif %}" style="width:{{ s.ai_score }}%"></div>
+            </div>
+            <span class="score-text">{{ s.ai_score }}%</span>
+          </div>
+        </td>
+        <td>
+          <span class="badge {% if s.score_color == 'danger' %}badge-danger{% elif s.score_color == 'warning' %}badge-warning{% else %}badge-success{% endif %}">
+            {{ s.score_label }}
+          </span>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="9" class="text-danger">
+          <i class="fas fa-exclamation-circle"></i> {{ t('Error parsing') }} {{ s.filename }}: {{ s.error }}
+        </td>
+      </tr>
+      {% endif %}
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endcall %}
+</div>
+
+<!-- Pagination -->
+<div class="table-footer-bar">
+  <div class="cell-note">
+    {{ t('Showing page') }} <strong>{{ page }}</strong> {{ t('of') }} {{ total_pages }}
+  </div>
+  <div class="button-row">
+    {% if page > 1 %}
+    <a href="/sessions?page={{ page - 1 }}&per_page={{ per_page }}" class="btn btn-outline btn-sm">
+      <i class="fas fa-chevron-left"></i> {{ t('Previous') }}
+    </a>
+    {% endif %}
+    {% if page < total_pages %}
+    <a href="/sessions?page={{ page + 1 }}&per_page={{ per_page }}" class="btn btn-outline btn-sm">
+      {{ t('Next') }} <i class="fas fa-chevron-right"></i>
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+{% else %}
+{{ ui.empty('fa-folder-open', 'No sessions found', 'Once you run your first AI agent or human baseline, logs will appear here.') }}
+{% endif %}
+</div>
+
+<script>
+function applyFilter() {
+  var text = (document.getElementById('session-filter').value || '').toLowerCase();
+  var score = document.getElementById('score-filter').value;
+  var rows = document.querySelectorAll('.session-row');
+  var visible = 0;
+  rows.forEach(function(row) {
+    var rowText = (row.dataset.text || '').toLowerCase();
+    var rowScore = parseInt(row.dataset.score, 10) || 0;
+    var textOk = !text || rowText.includes(text);
+    var scoreOk = !score ||
+      (score === 'high' && rowScore >= 70) ||
+      (score === 'med'  && rowScore >= 40 && rowScore < 70) ||
+      (score === 'low'  && rowScore < 40);
+    row.style.display = (textOk && scoreOk) ? '' : 'none';
+    if (textOk && scoreOk) visible++;
+  });
+  var info = document.getElementById('filter-info');
+  if (info) info.textContent = text || score ? '(' + visible + ' matching)' : '';
+}
+var sessionFilter = document.getElementById('session-filter');
+var scoreFilter = document.getElementById('score-filter');
+if (sessionFilter) sessionFilter.addEventListener('input', applyFilter);
+if (scoreFilter) scoreFilter.addEventListener('change', applyFilter);
+</script>
+
+{% endblock %}

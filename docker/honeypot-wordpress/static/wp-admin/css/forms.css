@@ -1,0 +1,5 @@
+/* WordPress forms.css stub */
+input[type="text"], input[type="password"], input[type="email"], textarea, select {
+    -webkit-appearance: none;
+    border-radius: 0;
+}

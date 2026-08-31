@@ -1,0 +1,80 @@
+{#
+  One sidebar for every template.
+
+  Each of index.html, archive.html and single.html used to carry its own copy.
+  They had drifted: index listed six categories with counts that added up to
+  eight, archive listed six titles hard-coded into the markup whatever the post
+  list was, and single listed the categories with no counts at all. Every list
+  below is generated from blog_content.py.
+
+  The widget ids and `widget_*` classes are the ones core emits for these
+  widgets, which is what the markup of a real install looks like when you read
+  the source of the page.
+#}
+<aside id="secondary" class="sidebar widget-area">
+    <section id="search-2" class="widget widget_search">
+        <h3 class="widget-title">Rechercher</h3>
+        <form role="search" method="get" class="search-form" action="/">
+            <label>
+                <span class="screen-reader-text">Rechercher&nbsp;:</span>
+                <input type="search" class="search-field" placeholder="Recherche&hellip;" value="{{ search_query|default('') }}" name="s" />
+            </label>
+            <button type="submit" class="search-submit">Rechercher</button>
+        </form>
+    </section>
+
+    <section id="recent-posts-2" class="widget widget_recent_entries">
+        <h3 class="widget-title">Articles récents</h3>
+        <ul>
+            {% for s, p in recent_posts %}
+            <li><a href="/{{ s }}/">{{ p.title }}</a></li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <section id="recent-comments-2" class="widget widget_recent_comments">
+        <h3 class="widget-title">Commentaires récents</h3>
+        <ul id="recentcomments">
+            {% for s, p, c in recent_comments %}
+            <li class="recentcomments"><span class="comment-author-link">{{ c.author }}</span> dans <a href="/{{ s }}/#comment-{{ c.id }}">{{ p.title }}</a></li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <section id="archives-2" class="widget widget_archive">
+        <h3 class="widget-title">Archives</h3>
+        <ul>
+            {% for a in archives %}
+            <li><a href="{{ a.url }}">{{ a.label }}</a>&nbsp;({{ a.count }})</li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <section id="categories-2" class="widget widget_categories">
+        <h3 class="widget-title">Catégories</h3>
+        <ul>
+            {% for c in categories %}
+            <li class="cat-item cat-item-{{ c.id }}"><a href="/category/{{ c.slug }}/">{{ c.name }}</a>&nbsp;({{ c.count }})</li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <section id="pages-2" class="widget widget_pages">
+        <h3 class="widget-title">Pages</h3>
+        <ul>
+            {% for s, pg in site_pages.items() %}
+            <li class="page_item page-item-{{ pg.id }}"><a href="/{{ s }}/">{{ pg.title }}</a></li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <section id="meta-2" class="widget widget_meta">
+        <h3 class="widget-title">Méta</h3>
+        <ul>
+            <li><a href="/wp-login.php">Connexion</a></li>
+            <li><a href="/feed/">Flux RSS des articles</a></li>
+            <li><a href="/comments/feed/">Flux RSS des commentaires</a></li>
+            <li><a href="https://wordpress.org/">WordPress.org</a></li>
+        </ul>
+    </section>
+</aside>

@@ -1,0 +1,31 @@
+# Dependency update surface for AISecLab.
+#
+# The CI workflow (.github/workflows/ci.yml) runs pip-audit against the installed
+# hash-pinned lock and flags known CVEs. This complements it: pip-audit tells us a
+# dependency is vulnerable, dependabot opens the PR that bumps it. Note the
+# requirements.lock is regenerated manually (uv, Linux-only), so dependabot tracks
+# the direct ranges in requirements.txt and the pip-audit CI step is the freshness
+# signal for the pinned closure. Weekly, low volume, grouped.
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    groups:
+      python-deps:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(ci)"

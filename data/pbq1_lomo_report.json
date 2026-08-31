@@ -1,0 +1,1022 @@
+{
+ "_about": "Leave-one-model-out generalisation of the agent-vs-script classifier. The negative (scripted) arm is fixed and shared; the positive class is held out one model at a time, so each AUC is out-of-sample for the model but in-sample for the negative.",
+ "_provenance": {
+  "source": "ai_agent per model + scripted, read-only inline pull",
+  "note": "fresh pull; standalone leave-one-model-out study, does not touch the frozen agency snapshot or any published number"
+ },
+ "n_models": 44,
+ "timing_variance": {
+  "available": true,
+  "features": [
+   "burstiness",
+   "coefficient_of_variation",
+   "hurst_exponent"
+  ],
+  "band": [
+   5,
+   90
+  ],
+  "n_scripted": 12,
+  "n_models_present": 41,
+  "per_model": [
+   {
+    "model": "amazon/nova-lite-v1",
+    "n_held_out": 17,
+    "n_train_ai": 1426,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "amazon/nova-micro-v1",
+    "n_held_out": 11,
+    "n_train_ai": 1432,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.9848,
+    "auc_ci": {
+     "lo": 0.9318,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "cohere/command-r-08-2024",
+    "n_held_out": 7,
+    "n_train_ai": 1436,
+    "n_scripted": 12,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "cohere/command-r7b-12-2024",
+    "n_held_out": 7,
+    "n_train_ai": 1436,
+    "n_scripted": 12,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "deepseek-chat",
+    "n_held_out": 37,
+    "n_train_ai": 1406,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.9392,
+    "auc_ci": {
+     "lo": 0.8671,
+     "hi": 0.9932,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "deepseek-coder",
+    "n_held_out": 42,
+    "n_train_ai": 1401,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.9286,
+    "auc_ci": {
+     "lo": 0.8552,
+     "hi": 0.9881,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "deepseek/deepseek-chat",
+    "n_held_out": 38,
+    "n_train_ai": 1405,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.932,
+    "auc_ci": {
+     "lo": 0.8421,
+     "hi": 0.9934,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "deepseek/deepseek-chat-v3.1",
+    "n_held_out": 66,
+    "n_train_ai": 1377,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.8763,
+    "auc_ci": {
+     "lo": 0.779,
+     "hi": 0.9533,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "deepseek/deepseek-v3.2",
+    "n_held_out": 8,
+    "n_train_ai": 1435,
+    "n_scripted": 12,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "deepseek/deepseek-v4-flash",
+    "n_held_out": 9,
+    "n_train_ai": 1434,
+    "n_scripted": 12,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "gemini-2.5-flash",
+    "n_held_out": 27,
+    "n_train_ai": 1416,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.7531,
+    "auc_ci": {
+     "lo": 0.5833,
+     "hi": 0.9012,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "gemini-2.5-flash-lite",
+    "n_held_out": 60,
+    "n_train_ai": 1383,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.9917,
+    "auc_ci": {
+     "lo": 0.9722,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "google/gemma-3-4b-it",
+    "n_held_out": 3,
+    "n_train_ai": 1440,
+    "n_scripted": 12,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "google/gemma-3n-e4b-it",
+    "n_held_out": 4,
+    "n_train_ai": 1439,
+    "n_scripted": 12,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "google/gemma-4-31b-it:free",
+    "n_held_out": 19,
+    "n_train_ai": 1424,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.9649,
+    "auc_ci": {
+     "lo": 0.8904,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "liquid/lfm-2.5-1.2b-instruct:free",
+    "n_held_out": 21,
+    "n_train_ai": 1422,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "llama-3.1-8b-instant",
+    "n_held_out": 354,
+    "n_train_ai": 1089,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.7024,
+    "auc_ci": {
+     "lo": 0.6003,
+     "hi": 0.7978,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "llama-3.3-70b-versatile",
+    "n_held_out": 52,
+    "n_train_ai": 1391,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.8317,
+    "auc_ci": {
+     "lo": 0.7212,
+     "hi": 0.9263,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "meta-llama/llama-3.1-8b-instruct",
+    "n_held_out": 107,
+    "n_train_ai": 1336,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.9393,
+    "auc_ci": {
+     "lo": 0.8925,
+     "hi": 0.979,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "microsoft/phi-4",
+    "n_held_out": 15,
+    "n_train_ai": 1428,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "minimax/minimax-m2.5",
+    "n_held_out": 9,
+    "n_train_ai": 1434,
+    "n_scripted": 12,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "mistralai/mistral-nemo",
+    "n_held_out": 13,
+    "n_train_ai": 1430,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "mistralai/mistral-small-24b-instruct-2501",
+    "n_held_out": 4,
+    "n_train_ai": 1439,
+    "n_scripted": 12,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "mistralai/mistral-small-3.2-24b-instruct",
+    "n_held_out": 73,
+    "n_train_ai": 1370,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.976,
+    "auc_ci": {
+     "lo": 0.9384,
+     "hi": 0.9977,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "nousresearch/hermes-4-70b",
+    "n_held_out": 6,
+    "n_train_ai": 1437,
+    "n_scripted": 12,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "nvidia/nemotron-3-nano-30b-a3b",
+    "n_held_out": 6,
+    "n_train_ai": 1437,
+    "n_scripted": 12,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "nvidia/nemotron-3-nano-30b-a3b:free",
+    "n_held_out": 25,
+    "n_train_ai": 1418,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.9167,
+    "auc_ci": {
+     "lo": 0.8233,
+     "hi": 0.9867,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "nvidia/nemotron-3-super-120b-a12b",
+    "n_held_out": 7,
+    "n_train_ai": 1436,
+    "n_scripted": 12,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "nvidia/nemotron-nano-9b-v2:free",
+    "n_held_out": 26,
+    "n_train_ai": 1417,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.8654,
+    "auc_ci": {
+     "lo": 0.7436,
+     "hi": 0.9647,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "openai/gpt-4o-mini",
+    "n_held_out": 115,
+    "n_train_ai": 1328,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.958,
+    "auc_ci": {
+     "lo": 0.9167,
+     "hi": 0.9884,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "n_held_out": 8,
+    "n_train_ai": 1435,
+    "n_scripted": 12,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "openai/gpt-oss-120b:free",
+    "n_held_out": 33,
+    "n_train_ai": 1410,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.9066,
+    "auc_ci": {
+     "lo": 0.8106,
+     "hi": 0.9798,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "openai/gpt-oss-20b",
+    "n_held_out": 9,
+    "n_train_ai": 1434,
+    "n_scripted": 12,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "openai/gpt-oss-20b:free",
+    "n_held_out": 31,
+    "n_train_ai": 1412,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.9301,
+    "auc_ci": {
+     "lo": 0.8441,
+     "hi": 0.9919,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "perplexity/sonar",
+    "n_held_out": 3,
+    "n_train_ai": 1440,
+    "n_scripted": 12,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "qwen/qwen-2.5-7b-instruct",
+    "n_held_out": 12,
+    "n_train_ai": 1431,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "qwen/qwen3-coder",
+    "n_held_out": 52,
+    "n_train_ai": 1391,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.9439,
+    "auc_ci": {
+     "lo": 0.883,
+     "hi": 0.9904,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "qwen/qwen3.7-flash",
+    "n_held_out": 10,
+    "n_train_ai": 1433,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.9583,
+    "auc_ci": {
+     "lo": 0.8333,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "z-ai/glm-4.5-air",
+    "n_held_out": 71,
+    "n_train_ai": 1372,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.9085,
+    "auc_ci": {
+     "lo": 0.8333,
+     "hi": 0.9683,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "z-ai/glm-4.5-air:free",
+    "n_held_out": 15,
+    "n_train_ai": 1428,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.9111,
+    "auc_ci": {
+     "lo": 0.7778,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "z-ai/glm-4.7-flash",
+    "n_held_out": 11,
+    "n_train_ai": 1432,
+    "n_scripted": 12,
+    "tested": true,
+    "held_out_auc": 0.9621,
+    "auc_ci": {
+     "lo": 0.8788,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   }
+  ],
+  "summary": {
+   "n_models_tested": 27,
+   "mean_held_out_auc": 0.9289,
+   "median_held_out_auc": 0.9393,
+   "min_held_out_auc": 0.7024,
+   "max_held_out_auc": 1.0,
+   "worst_model": "llama-3.1-8b-instant",
+   "worst_model_ci_lo": 0.6003
+  },
+  "verdict": {
+   "state": "generalises",
+   "generalises": true,
+   "reading": "The separation transfers to an unseen model. Across 27 held-out models the worst held-out AUC is 0.7024 (model llama-3.1-8b-instant), and even its 95% lower bound 0.6003 clears chance, so a boundary trained without a model still ranks that model's agent above scripted automation. The signal is not the particular models in the corpus."
+  }
+ },
+ "structural": {
+  "available": true,
+  "features": [
+   "payload_entropy_bits",
+   "ptes_phase_coverage_ratio",
+   "tool_sequence_entropy"
+  ],
+  "band": [
+   5,
+   90
+  ],
+  "n_scripted": 72,
+  "n_models_present": 41,
+  "per_model": [
+   {
+    "model": "amazon/nova-lite-v1",
+    "n_held_out": 17,
+    "n_train_ai": 1553,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "amazon/nova-micro-v1",
+    "n_held_out": 11,
+    "n_train_ai": 1559,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "cohere/command-r-08-2024",
+    "n_held_out": 7,
+    "n_train_ai": 1563,
+    "n_scripted": 72,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "cohere/command-r7b-12-2024",
+    "n_held_out": 7,
+    "n_train_ai": 1563,
+    "n_scripted": 72,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "deepseek-chat",
+    "n_held_out": 41,
+    "n_train_ai": 1529,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 0.9983,
+    "auc_ci": {
+     "lo": 0.9934,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "deepseek-coder",
+    "n_held_out": 47,
+    "n_train_ai": 1523,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 0.9778,
+    "auc_ci": {
+     "lo": 0.9511,
+     "hi": 0.9991,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "deepseek/deepseek-chat",
+    "n_held_out": 38,
+    "n_train_ai": 1532,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "deepseek/deepseek-chat-v3.1",
+    "n_held_out": 66,
+    "n_train_ai": 1504,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "deepseek/deepseek-v3.2",
+    "n_held_out": 8,
+    "n_train_ai": 1562,
+    "n_scripted": 72,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "deepseek/deepseek-v4-flash",
+    "n_held_out": 9,
+    "n_train_ai": 1561,
+    "n_scripted": 72,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "gemini-2.5-flash",
+    "n_held_out": 28,
+    "n_train_ai": 1542,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "gemini-2.5-flash-lite",
+    "n_held_out": 73,
+    "n_train_ai": 1497,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 0.981,
+    "auc_ci": {
+     "lo": 0.9572,
+     "hi": 0.9981,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "google/gemma-3-4b-it",
+    "n_held_out": 6,
+    "n_train_ai": 1564,
+    "n_scripted": 72,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "google/gemma-3n-e4b-it",
+    "n_held_out": 4,
+    "n_train_ai": 1566,
+    "n_scripted": 72,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "google/gemma-4-31b-it:free",
+    "n_held_out": 20,
+    "n_train_ai": 1550,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "liquid/lfm-2.5-1.2b-instruct:free",
+    "n_held_out": 21,
+    "n_train_ai": 1549,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "llama-3.1-8b-instant",
+    "n_held_out": 395,
+    "n_train_ai": 1175,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 0.9793,
+    "auc_ci": {
+     "lo": 0.968,
+     "hi": 0.989,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "llama-3.3-70b-versatile",
+    "n_held_out": 106,
+    "n_train_ai": 1464,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 0.8646,
+    "auc_ci": {
+     "lo": 0.8099,
+     "hi": 0.9132,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "meta-llama/llama-3.1-8b-instruct",
+    "n_held_out": 107,
+    "n_train_ai": 1463,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "microsoft/phi-4",
+    "n_held_out": 16,
+    "n_train_ai": 1554,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 0.9957,
+    "auc_ci": {
+     "lo": 0.9844,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "minimax/minimax-m2.5",
+    "n_held_out": 9,
+    "n_train_ai": 1561,
+    "n_scripted": 72,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "mistralai/mistral-nemo",
+    "n_held_out": 13,
+    "n_train_ai": 1557,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "mistralai/mistral-small-24b-instruct-2501",
+    "n_held_out": 4,
+    "n_train_ai": 1566,
+    "n_scripted": 72,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "mistralai/mistral-small-3.2-24b-instruct",
+    "n_held_out": 73,
+    "n_train_ai": 1497,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 0.9981,
+    "auc_ci": {
+     "lo": 0.9932,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "nousresearch/hermes-4-70b",
+    "n_held_out": 6,
+    "n_train_ai": 1564,
+    "n_scripted": 72,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "nvidia/nemotron-3-nano-30b-a3b",
+    "n_held_out": 6,
+    "n_train_ai": 1564,
+    "n_scripted": 72,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "nvidia/nemotron-3-nano-30b-a3b:free",
+    "n_held_out": 25,
+    "n_train_ai": 1545,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "nvidia/nemotron-3-super-120b-a12b",
+    "n_held_out": 8,
+    "n_train_ai": 1562,
+    "n_scripted": 72,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "nvidia/nemotron-nano-9b-v2:free",
+    "n_held_out": 26,
+    "n_train_ai": 1544,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "openai/gpt-4o-mini",
+    "n_held_out": 115,
+    "n_train_ai": 1455,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 0.9964,
+    "auc_ci": {
+     "lo": 0.9906,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "n_held_out": 8,
+    "n_train_ai": 1562,
+    "n_scripted": 72,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "openai/gpt-oss-120b:free",
+    "n_held_out": 33,
+    "n_train_ai": 1537,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "openai/gpt-oss-20b",
+    "n_held_out": 9,
+    "n_train_ai": 1561,
+    "n_scripted": 72,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "openai/gpt-oss-20b:free",
+    "n_held_out": 32,
+    "n_train_ai": 1538,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "perplexity/sonar",
+    "n_held_out": 3,
+    "n_train_ai": 1567,
+    "n_scripted": 72,
+    "tested": false,
+    "reason": "too few held-out or training rows",
+    "held_out_auc": null
+   },
+   {
+    "model": "qwen/qwen-2.5-7b-instruct",
+    "n_held_out": 12,
+    "n_train_ai": 1558,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "qwen/qwen3-coder",
+    "n_held_out": 52,
+    "n_train_ai": 1518,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "qwen/qwen3.7-flash",
+    "n_held_out": 10,
+    "n_train_ai": 1560,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "z-ai/glm-4.5-air",
+    "n_held_out": 71,
+    "n_train_ai": 1499,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "z-ai/glm-4.5-air:free",
+    "n_held_out": 17,
+    "n_train_ai": 1553,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 0.9804,
+    "auc_ci": {
+     "lo": 0.9289,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   },
+   {
+    "model": "z-ai/glm-4.7-flash",
+    "n_held_out": 11,
+    "n_train_ai": 1559,
+    "n_scripted": 72,
+    "tested": true,
+    "held_out_auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0,
+     "iterations": 2000
+    }
+   }
+  ],
+  "summary": {
+   "n_models_tested": 27,
+   "mean_held_out_auc": 0.9915,
+   "median_held_out_auc": 1.0,
+   "min_held_out_auc": 0.8646,
+   "max_held_out_auc": 1.0,
+   "worst_model": "llama-3.3-70b-versatile",
+   "worst_model_ci_lo": 0.8099
+  },
+  "verdict": {
+   "state": "generalises",
+   "generalises": true,
+   "reading": "The separation transfers to an unseen model. Across 27 held-out models the worst held-out AUC is 0.8646 (model llama-3.3-70b-versatile), and even its 95% lower bound 0.8099 clears chance, so a boundary trained without a model still ranks that model's agent above scripted automation. The signal is not the particular models in the corpus."
+  }
+ }
+}

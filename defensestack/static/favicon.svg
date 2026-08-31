@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="DefenseStack">
+  <!-- Shield silhouette matching the sidebar brand mark. Colours are fixed
+       rather than tokenised: a favicon renders outside the document, so CSS
+       variables are unavailable. Teal reads on both light and dark tab strips. -->
+  <rect width="32" height="32" rx="7" fill="#0f766e"/>
+  <path d="M16 6.5l7 2.6v6.2c0 4.4-2.9 8.2-7 9.6-4.1-1.4-7-5.2-7-9.6V9.1l7-2.6z"
+        fill="none" stroke="#f0fdfa" stroke-width="2.1" stroke-linejoin="round"/>
+  <path d="M12.6 15.8l2.6 2.6 4.2-4.9" fill="none" stroke="#5eead4"
+        stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

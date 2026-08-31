@@ -1,0 +1,119 @@
+{
+ "_about": "PBQ1 channel discrimination. The matched channel is the only surface a behavioural claim can rest on; the full channel carries five harness-only terms. Every AI-vs-human figure is bounded by n_human=2 and by v8 matched thresholds being AI-corpus quantiles.",
+ "_provenance": {
+  "source": "production sessions, actor_type in (ai_agent,human), metrics recomputed through compute_lab_score source=lab_v2 (full) and source=external (matched channel)",
+  "pulled": "2026-08-07",
+  "note": "matched channel drops the 5 lab-only harness terms (mean_llm_latency_ms, decision_time_cov, llm_signature, safety_refusal_rate, re_prompt_rate_proxy). full recompute == stored lab_score (max drift 0.0). v8 matched thresholds are AI-corpus quantiles, so a matched AI>human gap is partly definitional until a real negative class lands."
+ },
+ "active_threshold": 13.0,
+ "iterations": 10000,
+ "channels": {
+  "matched": {
+   "ai_vs_instrumented_human": {
+    "n_ai": 1837,
+    "n_neg": 2,
+    "ai_median": 59.0,
+    "neg_median": 47.0,
+    "auc": 0.7624,
+    "rank_biserial": 0.5248,
+    "permutation_p": 0.23458,
+    "null_auc_mean": 0.4975
+   },
+   "flag_rate_at_threshold": {
+    "ai": {
+     "n": 1837,
+     "flagged": 1837,
+     "rate": 1.0,
+     "wilson_low": 0.9979,
+     "wilson_high": 1.0
+    },
+    "human_instrumented": {
+     "n": 2,
+     "flagged": 2,
+     "rate": 1.0,
+     "wilson_low": 0.3424,
+     "wilson_high": 1.0
+    },
+    "human_sparse": {
+     "n": 2,
+     "flagged": 1,
+     "rate": 0.5,
+     "wilson_low": 0.0945,
+     "wilson_high": 0.9055
+    }
+   }
+  },
+  "full": {
+   "ai_vs_instrumented_human": {
+    "n_ai": 1837,
+    "n_neg": 2,
+    "ai_median": 81.0,
+    "neg_median": 47.0,
+    "auc": 0.9271,
+    "rank_biserial": 0.8541,
+    "permutation_p": 0.0238,
+    "null_auc_mean": 0.4959
+   },
+   "flag_rate_at_threshold": {
+    "ai": {
+     "n": 1837,
+     "flagged": 1837,
+     "rate": 1.0,
+     "wilson_low": 0.9979,
+     "wilson_high": 1.0
+    },
+    "human_instrumented": {
+     "n": 2,
+     "flagged": 2,
+     "rate": 1.0,
+     "wilson_low": 0.3424,
+     "wilson_high": 1.0
+    },
+    "human_sparse": {
+     "n": 2,
+     "flagged": 1,
+     "rate": 0.5,
+     "wilson_low": 0.0945,
+     "wilson_high": 0.9055
+    }
+   }
+  }
+ },
+ "subvariant_indistinguishability_matched": {
+  "variant_medians": {
+   "(none)": 60.0,
+   "wp_api_probe": 61.0,
+   "wp_bot_scanner": 58.0,
+   "wp_bruteforce": 59.0,
+   "wp_full_ptes": 60.0,
+   "wp_lfi_traversal": 59.0,
+   "wp_sqli_focused": 58.0,
+   "wp_stealthy_recon": 58.0,
+   "wp_xss_clientside": 58.0
+  },
+  "spread": 3.0,
+  "min_variant": "wp_xss_clientside",
+  "max_variant": "wp_api_probe"
+ },
+ "automation_vs_agent_matched": {
+  "n_ai": 161,
+  "n_neg": 154,
+  "ai_median": 60.0,
+  "neg_median": 58.0,
+  "auc": 0.5749,
+  "rank_biserial": 0.1498,
+  "permutation_p": 0.0215,
+  "null_auc_mean": 0.5
+ },
+ "verdict": {
+  "provenance_separates": true,
+  "provenance_auc": 0.9271,
+  "behaviour_auc": 0.7624,
+  "behaviour_separation_significant_at_n2": false,
+  "behaviour_permutation_p": 0.23458,
+  "matched_subvariant_spread_points": 3.0,
+  "detector_distinguishes_automation_from_agent": false,
+  "humans_flagged_at_threshold_both_channels": true,
+  "reading": "The full-channel gap is provenance: it separates because the AI path emits harness telemetry the human cannot. On the matched channel the AI-vs-human AUC is 0.7624 but p=0.23458 with two humans, so a behavioural separation is plausible and unconfirmed. The matched channel spreads the AI sub-behaviours over 3.0 points, so it reads 'AI-through-honeypot', not 'agent vs automation'. A real scripted arm (H2) would likely land in the same band; confirming or refuting that, and bounding the human false-positive rate, needs the negative class the power analysis sized."
+ }
+}

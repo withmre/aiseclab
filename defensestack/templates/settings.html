@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+{% block title %}{{ t('Settings') }}{% endblock %}
+
+{% block breadcrumbs %}
+{% import "_ui.html" as ui with context %}
+{{ ui.crumb('fa-gear', 'Settings', [{'href': '/', 'label': 'Dashboard'}]) }}
+{% endblock %}
+
+{% block content %}
+<div class="page-shell-compact">
+
+  {% import "_ui.html" as ui with context %}
+  {% call ui.page_head('Settings', sub=t('Configure webhooks, AI provider keys and detection thresholds. Values are stored in the server .env; secrets are never shown back to the browser.')) %}
+      <button class="refresh-pill" id="set-reload" type="button">
+        <i class="fas fa-rotate"></i> {{ t('Reload') }}
+      </button>
+      <span class="last-updated" id="set-updated">–</span>
+  {% endcall %}
+
+  <div class="settings-msg" id="set-msg" hidden></div>
+
+  <!-- Sticky reminder for values read once at import time. Without it the save
+       confirmation scrolls away and the operator is left believing a threshold
+       is live when the running process still holds the old one. -->
+  <div class="settings-restart-banner" id="set-restart-banner" hidden>
+    <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+    <div class="settings-restart-copy">
+      <strong>{{ t('Restart required') }}</strong>
+      <p id="set-restart-keys"></p>
+      <p class="settings-restart-cmd">{{ t('On the server:') }} <code class="mono">sudo systemctl restart defensestack</code></p>
+    </div>
+    <button type="button" class="btn btn-sm btn-outline" id="set-restart-dismiss">{{ t('Dismiss') }}</button>
+  </div>
+
+  <!-- Alerting -->
+  <div class="data-card">
+    <div class="card-header">
+      <h3><i class="fas fa-bell"></i> {{ t('Alerting Webhooks') }}</h3>
+      <button class="btn btn-sm btn-outline" id="set-test-webhook" type="button">
+        <i class="fas fa-paper-plane"></i> {{ t('Send test alert') }}
+      </button>
+    </div>
+    <div class="card-body">
+      <p class="field-help settings-lead">{{ t('Paste a Discord or Slack webhook URL to receive SOC alerts. Leave the split rooms blank to route every severity to the default webhook.') }}</p>
+      <div class="settings-fields" data-group="alerting"></div>
+    </div>
+  </div>
+
+  <!-- AI provider keys -->
+  <div class="data-card">
+    <div class="card-header">
+      <h3><i class="fas fa-key"></i> {{ t('AI Provider Keys') }}</h3>
+      <span class="header-meta">{{ t('used by the SOC agent and the R&D attacker') }}</span>
+    </div>
+    <div class="card-body">
+      <p class="field-help settings-lead">{{ t('A key with a green badge is already set. Type a new value to replace it, or use Clear to remove it. Blank fields are left untouched.') }}</p>
+      <div class="settings-fields" data-group="providers"></div>
+    </div>
+  </div>
+
+  <!-- Detection + runtime -->
+  <div class="data-card">
+    <div class="card-header">
+      <h3><i class="fas fa-sliders"></i> {{ t('Detection & Runtime') }}</h3>
+      <span class="header-meta">{{ t('some values apply on restart') }}</span>
+    </div>
+    <div class="card-body">
+      <p class="field-help settings-lead">{{ t('Response thresholds for tag, tarpit and block, the SOC agent toggle and the service log level.') }}</p>
+      <div class="settings-fields" data-group="detection"></div>
+    </div>
+  </div>
+
+  <!-- Threat intelligence -->
+  <div class="data-card">
+    <div class="card-header">
+      <h3><i class="fas fa-globe"></i> {{ t('Threat Intelligence') }}</h3>
+      <span class="header-meta">{{ t('external enrichment quotas') }}</span>
+    </div>
+    <div class="card-body">
+      <p class="field-help settings-lead">{{ t('API keys and daily quotas for external IP enrichment providers such as AbuseIPDB and Shodan.') }}</p>
+      <div class="settings-fields" data-group="cti"></div>
+    </div>
+  </div>
+
+  <div class="settings-save-bar">
+    <button class="btn btn-primary" id="set-save" type="button">
+      <i class="fas fa-floppy-disk"></i> {{ t('Save Settings') }}
+    </button>
+    <span class="field-help">{{ t('Keys and webhooks apply immediately. Thresholds and log level apply after the next service restart.') }}</span>
+  </div>
+
+  <section class="surface-note">
+    <p>{{ t('Settings write to the server .env, which is gitignored and survives deploys. The account password and the session secret are intentionally not editable here. Secrets are masked on read and never returned to the browser.') }}</p>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+  // base.html defines window.escapeHtml in a script parsed after this one.
+  function esc(v) { return (window.escapeHtml || String)(v); }
+  function $(id) { return document.getElementById(id); }
+  function setText(id, v) { var el = $(id); if (el) el.textContent = v; }
+
+  var schema = [];       // flat list of field descriptors from the API
+
+  function T(key) { return (window.t || String)(key); }
+
+  /* Keys read once at import time (thresholds, LOG_LEVEL, SOC_AGENT_ENABLED)
+     are written to .env and to os.environ, but the modules holding them as
+     constants keep the old value until the service restarts. The banner names
+     exactly which keys are in that state. */
+  function showRestartBanner(keys) {
+    var banner = $('set-restart-banner');
+    if (!banner) return;
+    if (!keys.length) { banner.hidden = true; return; }
+    setText('set-restart-keys',
+      T('Saved, but not yet live: ') + keys.join(', ') + '. ' +
+      T('The running service still holds the previous values.'));
+    banner.hidden = false;
+  }
+
+  function showMsg(id, text, kind) {
+    var el = $(id);
+    if (!el) return;
+    el.textContent = text;
+    el.className = (id === 'set-msg' ? 'settings-msg' : 'atk-inline-msg') + ' is-' + (kind || 'info');
+    el.hidden = false;
+  }
+
+  /* ---- render the editable fields, grouped ---- */
+  function fieldRow(f) {
+    var control, status = '';
+    if (f.kind === 'secret') {
+      status = f.set
+        ? '<span class="badge badge-success">set</span> <span class="settings-hint mono">' + esc(f.hint || '') + '</span>'
+        : '<span class="badge badge-outline">not set</span>';
+      control =
+        '<input class="filter-input settings-secret" type="password" autocomplete="new-password" spellcheck="false"'
+        + ' data-key="' + esc(f.key) + '" placeholder="' + (f.set ? 'leave blank to keep' : 'paste value') + '">'
+        + (f.set ? '<label class="settings-clear"><input type="checkbox" class="settings-clear-box" data-key="' + esc(f.key) + '"> clear</label>' : '');
+    } else if (f.kind === 'enum') {
+      var opts = (f.choices || []).map(function (c) {
+        return '<option value="' + esc(c) + '"' + (String(f.value) === String(c) ? ' selected' : '') + '>' + esc(c) + '</option>';
+      }).join('');
+      control = '<select class="filter-input settings-param" data-key="' + esc(f.key) + '" data-kind="enum">' + opts + '</select>';
+    } else if (f.kind === 'int') {
+      control = '<input class="filter-input settings-param" type="number" data-key="' + esc(f.key) + '" data-kind="int"'
+        + (f.lo != null ? ' min="' + f.lo + '"' : '') + (f.hi != null ? ' max="' + f.hi + '"' : '')
+        + ' value="' + esc(f.value == null ? '' : f.value) + '">';
+    } else { // host / plain text
+      control = '<input class="filter-input settings-param" type="text" spellcheck="false" autocomplete="off"'
+        + ' data-key="' + esc(f.key) + '" data-kind="host" value="' + esc(f.value == null ? '' : f.value) + '">';
+    }
+    var restart = f.restart ? ' <span class="settings-restart" title="applies after a service restart"><i class="fas fa-arrows-rotate"></i></span>' : '';
+    var help = f.help ? '<span class="settings-fhelp">' + esc(f.help) + '</span>' : '';
+    return '<div class="settings-field-row">'
+      + '<div class="settings-field-label"><span class="settings-fname">' + esc(f.label) + restart + '</span>' + help + '</div>'
+      + '<div class="settings-field-control">' + control + '<div class="settings-field-status">' + status + '</div></div>'
+      + '</div>';
+  }
+
+  function render(data) {
+    schema = [];
+    (data.sections || []).forEach(function (section) {
+      var host = document.querySelector('.settings-fields[data-group="' + section.id + '"]');
+      if (!host) return;
+      host.innerHTML = (section.fields || []).map(function (f) { schema.push(f); return fieldRow(f); }).join('');
+    });
+    setText('set-updated', new Date().toUTCString().slice(17, 25) + ' UTC');
+  }
+
+  /* ---- collect + save ---- */
+  function collectPatch() {
+    var patch = {}, clear = [];
+    document.querySelectorAll('.settings-secret').forEach(function (inp) {
+      var v = inp.value.trim();
+      if (v !== '') patch[inp.dataset.key] = v;
+    });
+    document.querySelectorAll('.settings-clear-box').forEach(function (box) {
+      if (box.checked) clear.push(box.dataset.key);
+    });
+    document.querySelectorAll('.settings-param').forEach(function (inp) {
+      var v = inp.value.trim();
+      if (v !== '') patch[inp.dataset.key] = v;
+    });
+    if (clear.length) patch.clear = clear;
+    return patch;
+  }
+
+  function save() {
+    var patch = collectPatch();
+    if (!Object.keys(patch).length) { showMsg('set-msg', 'Nothing to save.', 'info'); return; }
+    fetch('/api/settings', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch)
+    }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, b: b }; }); }).then(function (res) {
+      var b = res.b || {};
+      if (res.ok && b.ok) {
+        var parts = [];
+        if ((b.applied || []).length) parts.push('Saved ' + b.applied.length + ' setting(s).');
+        if ((b.cleared || []).length) parts.push('Cleared ' + b.cleared.length + '.');
+        if ((b.warnings || []).length) parts.push(b.warnings.join(' '));
+        if ((b.rejected || []).length) parts.push('Rejected: ' + b.rejected.map(function (x) { return x.key; }).join(', ') + '.');
+        var kind = (b.rejected || []).length ? 'warn' : 'ok';
+        showMsg('set-msg', parts.join(' ') || T('Saved.'), kind);
+        if (window.showToast) window.showToast(T('Settings saved'), kind === 'warn' ? 'warning' : 'success');
+        showRestartBanner(b.restart_required || []);
+        load();
+      } else {
+        showMsg('set-msg', (b && b.detail) || 'Save failed.', 'error');
+      }
+    }).catch(function () { showMsg('set-msg', 'Network error.', 'error'); });
+  }
+
+  function testWebhook() {
+    var btn = $('set-test-webhook');
+    if (btn) btn.disabled = true;
+    fetch('/api/settings/test-webhook', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ severity: 'info' })
+    }).then(function (r) { return r.json(); }).then(function (res) {
+      if (res.sent) showMsg('set-msg', 'Test alert sent. Check your channel.', 'ok');
+      else showMsg('set-msg', res.reason === 'no webhook configured' ? 'No webhook configured yet. Save one first.' : 'Webhook did not accept the test. Check the URL.', 'warn');
+    }).catch(function () { showMsg('set-msg', 'Network error.', 'error'); })
+      .finally(function () { if (btn) btn.disabled = false; });
+  }
+
+  function load() {
+    fetch('/api/settings').then(function (r) { return r.json(); }).then(function (d) {
+      render(d);
+    }).catch(function () {
+      showMsg('set-msg', 'Could not load settings.', 'error');
+      // The field hosts are server-rendered empty; on a failed fetch say so in
+      // each card instead of leaving the last two as framed voids.
+      document.querySelectorAll('.settings-fields').forEach(function (host) {
+        host.innerHTML = '<div class="loading-inline">Settings could not be loaded. Reload the page or check the service.</div>';
+      });
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var save1 = $('set-save'); if (save1) save1.addEventListener('click', save);
+    var rel = $('set-reload'); if (rel) rel.addEventListener('click', load);
+    var test = $('set-test-webhook'); if (test) test.addEventListener('click', testWebhook);
+    var dis = $('set-restart-dismiss');
+    if (dis) dis.addEventListener('click', function () { $('set-restart-banner').hidden = true; });
+    load();
+  });
+})();
+</script>
+{% endblock %}

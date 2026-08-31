@@ -1,0 +1,33 @@
+{% extends "base-theme.html" %}
+
+{% block title %}{{ page.title }} - Carnets du Quotidien{% endblock %}
+{% block body_class %}page-template-default page page-id-{{ page.id }}{% endblock %}
+
+{% block head_links %}
+    <link rel="alternate" type="application/json" href="/wp-json/wp/v2/pages/{{ page.id }}" />
+    <link rel='shortlink' href='/?p={{ page.id }}' />
+{% endblock %}
+
+{% block content %}
+<div class="content-area">
+    <main id="main" class="site-main">
+        <article id="post-{{ page.id }}" class="post-{{ page.id }} page type-page status-publish hentry">
+            <header class="entry-header">
+                <h1 class="entry-title">{{ page.title }}</h1>
+            </header>
+
+            <div class="entry-content">
+                {{ page.content | safe }}
+            </div>
+
+            {% if page.modified_gmt != page.date_gmt %}
+            <footer class="entry-footer">
+                <span class="posted-on">Dernière mise à jour&nbsp;: <time class="updated" datetime="{{ page.modified_gmt }}">{{ page.modified_gmt[8:10] }}/{{ page.modified_gmt[5:7] }}/{{ page.modified_gmt[0:4] }}</time></span>
+            </footer>
+            {% endif %}
+        </article>
+    </main>
+
+    {% include "_sidebar.html" %}
+</div>
+{% endblock %}

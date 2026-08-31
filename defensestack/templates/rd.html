@@ -1,0 +1,334 @@
+{% extends "base.html" %}
+{% block title %}{{ t('R&D Lab') }}{% endblock %}
+
+{% block breadcrumbs %}
+{% import "_ui.html" as ui with context %}
+{{ ui.crumb('fa-flask', 'R&D Lab', [{'href': '/', 'label': 'Dashboard'}]) }}
+{% endblock %}
+
+{% block content %}
+<div class="page-shell-compact">
+{% import "_ui.html" as ui with context %}
+{% call ui.page_head('R&D Knowledge Base', sub=t('Cross-correlation: agent sessions ↔ SIEM-captured AI scoring'), icon='fa-flask') %}
+    <select id="rd-days" class="filter-input">
+      <option value="7">{{ t('Last 7 days') }}</option>
+      <option value="30" selected>{{ t('Last 30 days') }}</option>
+      <option value="90">{{ t('Last 90 days') }}</option>
+      <option value="365">{{ t('Last 365 days') }}</option>
+    </select>
+    <select id="rd-model" class="filter-input"><option value="">{{ t('All models') }}</option></select>
+    <button id="rd-correlate-all" class="btn btn-outline btn-sm" type="button">
+      <i class="fas fa-link"></i> {{ t('Correlate recent') }}
+    </button>
+    <span id="rd-last-updated" class="last-updated">{{ t('Loading…') }}</span>
+{% endcall %}
+
+<div class="section-nav" aria-label="{{ t('R&D sections') }}">
+  <button type="button" class="active" data-rd-tab="analysis"><i class="fas fa-chart-simple"></i> {{ t('Analysis') }}</button>
+  <button type="button" data-rd-tab="raw"><i class="fas fa-table"></i> {{ t('Raw correlations') }}</button>
+</div>
+
+<section class="rd-panel" data-rd-panel="analysis">
+<div class="stats-grid">
+  {{ ui.tile('Total Correlations', '–', note='Sessions to IPs', id='rd-total', tone='warning', note_icon='fa-link') }}
+  {{ ui.tile('Avg Δ score', '–', note='Observed minus expected', id='rd-avg-delta', note_icon='fa-balance-scale') }}
+  {{ ui.tile('Detection Rate', '–', note='SIEM AI ≥ 70', id='rd-det-rate', tone='success', note_icon='fa-check-circle') }}
+  {{ ui.tile('Models tracked', '–', note='Distinct LLMs', id='rd-models', note_icon='fa-microchip') }}
+</div>
+
+<div class="layout-grid-2">
+  <div class="data-card">
+    <div class="card-header"><h3><i class="fas fa-chart-bar"></i> {{ t('Per-model detection') }}</h3></div>
+    <div class="card-body" id="rd-per-model"><span class="loading-inline">{{ t('Loading…') }}</span></div>
+  </div>
+  <div class="data-card">
+    <div class="card-header"><h3><i class="fas fa-chart-area"></i> {{ t('Score Δ histogram') }}</h3></div>
+    <div class="card-body" id="rd-histogram"><span class="loading-inline">{{ t('Loading…') }}</span></div>
+  </div>
+</div>
+
+<div class="layout-grid-2">
+  <div class="data-card">
+    <div class="card-header"><h3><i class="fas fa-bullseye"></i> {{ t('Per-mission detection') }}</h3></div>
+    <div class="card-body" id="rd-per-mission"><span class="loading-inline">{{ t('Loading…') }}</span></div>
+  </div>
+  <div class="data-card">
+    <div class="card-header"><h3><i class="fas fa-not-equal"></i> {{ t('Top divergent KPIs') }}</h3></div>
+    <div class="card-body" id="rd-feature-divergence"><span class="loading-inline">{{ t('Loading…') }}</span></div>
+  </div>
+</div>
+
+<div class="data-card">
+  <div class="card-header">
+    <h3><i class="fas fa-exclamation-triangle"></i> {{ t('Top divergent sessions (priority for analysis)') }}</h3>
+    <span class="badge badge-info" id="rd-divergent-count">0</span>
+  </div>
+  <div class="table-wrap">
+    <table class="compact-table">
+      <thead>
+        <tr>
+          <th>{{ t('Session') }}</th>
+          <th>{{ t('Model') }}</th>
+          <th>{{ t('Attacker IP') }}</th>
+          <th>{{ t('Expected') }}</th>
+          <th>{{ t('Observed') }}</th>
+          <th>Δ</th>
+        </tr>
+      </thead>
+      <tbody id="rd-divergent-body">
+        <tr><td colspan="6" class="loading-cell">{{ t('Loading…') }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</section>
+
+<section class="rd-panel" data-rd-panel="raw" hidden>
+<div class="data-card">
+  <div class="card-header">
+    <h3><i class="fas fa-list-ul"></i> {{ t('All correlations') }}</h3>
+    <span class="badge badge-info" id="rd-rows-count">0</span>
+  </div>
+  <div class="soft-scroll">
+    <table class="compact-table">
+      <thead>
+        <tr>
+          <th>{{ t('Session') }}</th>
+          <th>{{ t('Model') }}</th>
+          <th>{{ t('Mission') }}</th>
+          <th>{{ t('Attacker IP') }}</th>
+          <th>{{ t('Geo') }}</th>
+          <th>{{ t('Method') }}</th>
+          <th>{{ t('Confidence') }}</th>
+          <th>{{ t('Expected') }}</th>
+          <th>{{ t('Observed') }}</th>
+          <th>Δ</th>
+          <th>{{ t('Events') }}</th>
+          <th>{{ t('Updated') }}</th>
+        </tr>
+      </thead>
+      <tbody id="rd-rows-body">
+        <tr><td colspan="12" class="loading-cell">{{ t('Loading…') }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// escapeHtml is defined globally in base.html <head>.
+
+function deltaBadge(d) {
+  if (d == null) return '<span class="badge badge-outline text-9">–</span>';
+  var cls = 'success';
+  if (d > 30) cls = 'danger';
+  else if (d > 10) cls = 'warning';
+  else if (d < -30) cls = 'info';
+  else if (d < -10) cls = 'outline';
+  var sign = d > 0 ? '+' : '';
+  return '<span class="badge badge-' + cls + ' text-10">' + sign + d + '</span>';
+}
+
+function methodBadge(m) {
+  var cls = m === 'header' ? 'success' : (m === 'manual' ? 'info' : 'warning');
+  return '<span class="badge badge-' + cls + ' text-9">' + escapeHtml(m) + '</span>';
+}
+
+function confBadge(c) {
+  var cls = c === 'high' ? 'success' : (c === 'medium' ? 'warning' : 'outline');
+  return '<span class="badge badge-' + cls + ' text-9">' + escapeHtml(c) + '</span>';
+}
+
+function renderInsights(data) {
+  document.getElementById('rd-total').textContent = data.total || 0;
+
+  // per-model
+  var pm = data.per_model || [];
+  var perModelEl = document.getElementById('rd-per-model');
+  if (pm.length) {
+    var modelOpts = '<option value="">All models</option>' + pm.map(function(m) {
+      return '<option value="' + escapeHtml(m.model) + '">' + escapeHtml(m.model) + ' (' + m.count + ')</option>';
+    }).join('');
+    var sel = document.getElementById('rd-model');
+    var current = sel.value;
+    sel.innerHTML = modelOpts;
+    sel.value = current;
+
+    var maxC = Math.max.apply(null, pm.map(function(m) { return m.count; }));
+    perModelEl.innerHTML = pm.map(function(m) {
+      var ratePct = Math.round((m.detection_rate || 0) * 100);
+      var w = maxC ? Math.round(m.count / maxC * 100) : 0;
+      return '<div class="mb-2">' +
+        '<div class="split-row text-12 mb-1">' +
+          '<span><strong>' + escapeHtml(m.model) + '</strong> · ' + m.count + ' links</span>' +
+          '<span class="mono">det:' + ratePct + '% · expected:' + (m.avg_expected ?? '–') + ' · obs:' + (m.avg_observed ?? '–') + ' · delta:' + (m.avg_delta ?? '–') + (m.aborted_count ? ' · aborted:' + m.aborted_count : '') + '</span>' +
+        '</div>' +
+        '<div class="progress-bar"><div class="progress-fill" style="width:' + w + '%; background: var(--accent);"></div></div>' +
+        '</div>';
+    }).join('');
+
+    document.getElementById('rd-models').textContent = pm.length;
+    var totalDet = pm.reduce(function(a, m) { return a + (m.detection_rate || 0) * m.count; }, 0);
+    var totalC = pm.reduce(function(a, m) { return a + m.count; }, 0);
+    document.getElementById('rd-det-rate').textContent = totalC ? Math.round((totalDet / totalC) * 100) + '%' : '–';
+    var totalDelta = pm.reduce(function(a, m) { return a + ((m.avg_delta || 0) * m.count); }, 0);
+    document.getElementById('rd-avg-delta').textContent = totalC ? (Math.round((totalDelta / totalC) * 10) / 10).toString() : '–';
+  } else {
+    perModelEl.innerHTML = '<span class="loading-inline">No data. Run "Correlate recent" first.</span>';
+    document.getElementById('rd-models').textContent = '0';
+    document.getElementById('rd-det-rate').textContent = '–';
+    document.getElementById('rd-avg-delta').textContent = '–';
+  }
+
+  // histogram
+  var h = data.score_delta_histogram || [];
+  var hEl = document.getElementById('rd-histogram');
+  if (h.length) {
+    var maxH = Math.max.apply(null, h.map(function(b) { return b.count; })) || 1;
+    hEl.innerHTML = h.map(function(b) {
+      var w = Math.round(b.count / maxH * 100);
+      return '<div class="split-row mb-1">' +
+        '<span class="mono text-10 text-dim" style="width:80px;">' + escapeHtml(b.bucket) + '</span>' +
+        '<div class="progress-bar"><div class="progress-fill is-warning" style="width:' + w + '%;"></div></div>' +
+        '<span class="mono text-10" style="width:30px; text-align:right;">' + b.count + '</span>' +
+      '</div>';
+    }).join('');
+  } else { hEl.innerHTML = '<span class="loading-inline">No data.</span>'; }
+
+  // per-mission
+  var pmiss = data.per_mission || [];
+  var pmEl = document.getElementById('rd-per-mission');
+  if (pmiss.length) {
+    pmEl.innerHTML = pmiss.map(function(m) {
+      var rate = Math.round((m.detection_rate || 0) * 100);
+      return '<div class="split-row text-12 mb-2">' +
+        '<span><span class="badge badge-info text-9">' + escapeHtml(m.mission_bucket) + '</span> · ' + m.count + ' links</span>' +
+        '<span class="mono">' + rate + '%</span>' +
+      '</div>';
+    }).join('');
+  } else { pmEl.innerHTML = '<span class="loading-inline">No data.</span>'; }
+
+  // feature divergence
+  var fd = data.feature_divergence || [];
+  var fdEl = document.getElementById('rd-feature-divergence');
+  if (fd.length) {
+    fdEl.innerHTML = '<div class="text-11 text-dim mb-2">Avg relative gap between session-side IOC and SIEM-side feature. Higher = calibration candidate.</div>' +
+      fd.map(function(f) {
+        var w = Math.min(100, Math.round(f.avg_relative_divergence * 100));
+        return '<div class="mb-1">' +
+          '<div class="split-row text-11">' +
+            '<span>' + escapeHtml(f.feature) + ' <span class="text-dim">(n=' + f.n + ')</span></span>' +
+            '<span class="mono">' + (f.avg_relative_divergence * 100).toFixed(1) + '%</span>' +
+          '</div>' +
+          '<div class="progress-bar"><div class="progress-fill is-danger" style="width:' + w + '%;"></div></div>' +
+        '</div>';
+      }).join('');
+  } else { fdEl.innerHTML = '<span class="loading-inline">No overlapping metrics yet.</span>'; }
+
+  // top divergent
+  var td = data.top_divergent || [];
+  var tdEl = document.getElementById('rd-divergent-body');
+  document.getElementById('rd-divergent-count').textContent = td.length;
+  if (td.length) {
+    tdEl.innerHTML = td.map(function(r) {
+      return '<tr>' +
+        '<td class="mono text-11"><a href="/sessions/' + encodeURIComponent(r.session_filename) + '" class="text-accent">' + escapeHtml(r.session_filename) + '</a></td>' +
+        '<td><span class="badge badge-info text-9">' + escapeHtml(r.model || '–') + '</span></td>' +
+        '<td class="mono text-11"><a href="/cti/attacker/' + encodeURIComponent(r.attacker_ip) + '" class="text-accent">' + escapeHtml(r.attacker_ip) + '</a></td>' +
+        '<td class="mono text-11">' + (r.expected ?? '–') + '</td>' +
+        '<td class="mono text-11">' + (r.observed ?? '–') + '</td>' +
+        '<td>' + deltaBadge(r.delta) + '</td>' +
+      '</tr>';
+    }).join('');
+  } else {
+    tdEl.innerHTML = '<tr><td colspan="6" class="center-empty">No divergent rows yet.</td></tr>';
+  }
+
+  document.getElementById('rd-last-updated').textContent = 'Updated ' + new Date().toISOString().slice(11, 19);
+}
+
+function renderRows(rows) {
+  var body = document.getElementById('rd-rows-body');
+  document.getElementById('rd-rows-count').textContent = rows.length + ' rows';
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="12" class="center-empty">No correlations in window.</td></tr>';
+    return;
+  }
+  body.innerHTML = rows.map(function(r) {
+    var mission = (r.mission || '').slice(0, 50);
+    return '<tr>' +
+      '<td class="mono text-10"><a href="/sessions/' + encodeURIComponent(r.session_filename) + '" class="text-accent">' + escapeHtml(r.session_filename) + '</a></td>' +
+      '<td><span class="badge badge-info text-9">' + escapeHtml(r.model || '–') + '</span></td>' +
+      '<td class="text-11">' + escapeHtml(mission) + (r.mission && r.mission.length > 50 ? '…' : '') + '</td>' +
+      '<td class="mono text-11"><a href="/cti/attacker/' + encodeURIComponent(r.attacker_ip) + '" class="text-accent">' + escapeHtml(r.attacker_ip) + '</a></td>' +
+      '<td class="text-11">' + escapeHtml(r.country || '–') +
+        (r.asn ? ' <span class="text-dim mono text-10" title="' + escapeHtml(String(r.asn)) + '">' + escapeHtml(String(r.asn).slice(0, 16)) + '</span>' : '') +
+        (r.is_hosting ? ' <span class="badge badge-warning text-9">host</span>' : '') + '</td>' +
+      '<td>' + methodBadge(r.correlation_method) + '</td>' +
+      '<td>' + confBadge(r.confidence) + '</td>' +
+      '<td class="mono text-11">' + (r.expected_ai_score ?? '–') + '</td>' +
+      '<td class="mono text-11">' + (r.siem_ai_score ?? '–') + '</td>' +
+      '<td>' + deltaBadge(r.score_delta) + '</td>' +
+      '<td class="mono text-11">' + (r.siem_event_count ?? 0) + '</td>' +
+      '<td class="mono text-10 text-dim">' + (r.updated_at || '').slice(0, 19) + '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+async function loadAll() {
+  var days = document.getElementById('rd-days').value;
+  var model = document.getElementById('rd-model').value;
+  var qs = 'days=' + days + (model ? '&model=' + encodeURIComponent(model) : '');
+  try {
+    var [insights, correlations] = await Promise.all([
+      fetch('/api/rd/insights?' + qs).then(function(r) { return r.json(); }),
+      fetch('/api/rd/correlations?' + qs + '&limit=500').then(function(r) { return r.json(); }),
+    ]);
+    renderInsights(insights || {});
+    renderRows((correlations && correlations.rows) || []);
+  } catch (e) {
+    console.error('R&D load failed', e);
+    window.showToast && window.showToast('Failed to load R&D data: ' + e.message, 'error');
+  }
+}
+
+document.getElementById('rd-days').addEventListener('change', loadAll);
+document.getElementById('rd-model').addEventListener('change', loadAll);
+document.getElementById('rd-correlate-all').addEventListener('click', async function() {
+  var btn = this;
+  btn.disabled = true;
+  var orig = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Running…';
+  try {
+    var hours = parseInt(document.getElementById('rd-days').value, 10) * 24;
+    var resp = await fetch('/api/rd/correlate-all?hours=' + hours, {method: 'POST'});
+    var data = await resp.json();
+    window.showToast && window.showToast('Correlated ' + (data.sessions_with_correlation || 0) + ' / ' + (data.sessions_scanned || 0) + ' sessions, ' + (data.total_links || 0) + ' links', 'success');
+    await loadAll();
+  } catch (e) {
+    window.showToast && window.showToast('Correlate failed: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = orig;
+  }
+});
+
+document.querySelectorAll('[data-rd-tab]').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    var target = btn.dataset.rdTab;
+    document.querySelectorAll('[data-rd-tab]').forEach(function(b) {
+      b.classList.toggle('active', b === btn);
+    });
+    document.querySelectorAll('[data-rd-panel]').forEach(function(panel) {
+      panel.hidden = panel.dataset.rdPanel !== target;
+    });
+  });
+});
+
+loadAll();
+setInterval(loadAll, 90000);
+</script>
+{% endblock %}

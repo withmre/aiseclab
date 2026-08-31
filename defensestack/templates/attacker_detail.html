@@ -1,0 +1,853 @@
+{% extends "base.html" %}
+{% block title %}{{ t('Attacker') }} {{ profile.ip }} · {{ t('CTI') }}{% endblock %}
+
+{% block breadcrumbs %}
+{% import "_ui.html" as ui with context %}
+{% call ui.crumb('fa-crosshairs', trail=[{'href': '/', 'label': 'Dashboard'}, {'href': '/cti', 'label': 'CTI'}]) %}{{ profile.ip }}{% endcall %}
+{% endblock %}
+
+{% block content %}
+<div class="page-shell-compact">
+
+<div class="page-header">
+  <div class="page-title">
+    <h1>{{ t('Attacker Profile') }}</h1>
+    <p class="mono detail-subline text-accent">{{ profile.ip }}</p>
+  </div>
+  <div class="detail-header-actions">
+    <select id="timeline-window" class="filter-input" style="width:120px;" title="{{ t('Timeline window') }}">
+      <option value="24" {% if window_hours == 24 %}selected{% endif %}>{{ t('Last 24h') }}</option>
+      <option value="72" {% if window_hours == 72 %}selected{% endif %}>{{ t('Last 72h') }}</option>
+      <option value="168" {% if window_hours == 168 %}selected{% endif %}>{{ t('Last 7d') }}</option>
+      <option value="720" {% if window_hours == 720 %}selected{% endif %}>{{ t('Last 30d') }}</option>
+    </select>
+    <span class="badge detail-badge-lg badge-{% if profile.threat_level == 'critical' %}danger{% elif profile.threat_level == 'high' %}warning{% elif profile.threat_level == 'medium' %}info{% else %}success{% endif %}">
+      {{ profile.threat_level|upper }}
+    </span>
+  </div>
+</div>
+
+<!-- ── Enrichment Card ─────────────────────────────────────────────── -->
+<div class="metric-tiles">
+  <div class="stat-card">
+    <span class="stat-label">{{ t('Country') }}</span>
+    <span class="stat-value">{{ profile.enrichment.country or '–' }}</span>
+    <span class="stat-trend">{{ profile.enrichment.city or '–' }}</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">{{ t('ASN / ISP') }}</span>
+    <span class="stat-value detail-subline">{{ profile.enrichment.asn or '–' }}</span>
+    <span class="stat-trend">{{ profile.enrichment.isp or '–' }}</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">{{ t('Abuse Score') }}</span>
+    <span class="stat-value {% if profile.enrichment.abuse_score and profile.enrichment.abuse_score > 50 %}text-danger{% elif profile.enrichment.abuse_score and profile.enrichment.abuse_score > 25 %}text-warning{% endif %}">
+      {% if profile.enrichment.abuse_score is not none %}{{ profile.enrichment.abuse_score }}%{% else %}–{% endif %}
+    </span>
+    <span class="stat-trend"><i class="fas fa-exclamation-triangle"></i>
+      {{ t('AbuseIPDB') }}
+      {% if profile.enrichment.abuse_total_reports %}· {{ profile.enrichment.abuse_total_reports }} {{ t('reports') }}{% endif %}
+    </span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">{{ t('Blocklist Hits') }}</span>
+    <span class="stat-value {% if (profile.enrichment.blocklist_hits or 0) > 0 %}text-danger{% endif %}">{{ profile.enrichment.blocklist_hits or 0 }}</span>
+    <span class="stat-trend">{{ t('Public DNSBL') }}</span>
+  </div>
+</div>
+
+<div class="detail-chip-grid">
+  <div class="detail-chip-card">
+    <span class="detail-chip-label">{{ t('Hosting') }}</span>
+    <span class="badge badge-{% if profile.enrichment.is_hosting %}danger{% else %}success{% endif %}">{% if profile.enrichment.is_hosting %}{{ t('YES') }}{% else %}{{ t('NO') }}{% endif %}</span>
+  </div>
+  <div class="detail-chip-card">
+    <span class="detail-chip-label">{{ t('Proxy') }}</span>
+    <span class="badge badge-{% if profile.enrichment.is_proxy %}danger{% else %}success{% endif %}">{% if profile.enrichment.is_proxy %}{{ t('YES') }}{% else %}{{ t('NO') }}{% endif %}</span>
+  </div>
+  <div class="detail-chip-card">
+    <span class="detail-chip-label">{{ t('VPN') }}</span>
+    <span class="badge badge-{% if profile.enrichment.is_vpn %}danger{% else %}success{% endif %}">{% if profile.enrichment.is_vpn %}{{ t('YES') }}{% else %}{{ t('NO') }}{% endif %}</span>
+  </div>
+  <div class="detail-chip-card">
+    <span class="detail-chip-label">{{ t('Tor') }}</span>
+    <span class="badge badge-{% if profile.enrichment.is_tor %}danger{% else %}success{% endif %}">{% if profile.enrichment.is_tor %}{{ t('YES') }}{% else %}{{ t('NO') }}{% endif %}</span>
+  </div>
+</div>
+
+<!-- ── AI Behavioral Analysis ──────────────────────────────────────── -->
+<div class="data-card">
+  <div class="card-header">
+    <div class="detail-header-actions">
+      <h3><i class="fas fa-robot"></i> {{ t('AI Behavioral Analysis') }}</h3>
+      <span class="badge badge-{% if profile.ai_analysis.label == 'high' %}danger{% elif profile.ai_analysis.label == 'medium' %}warning{% else %}outline{% endif %} text-11">
+        {{ profile.ai_analysis.ai_score }}% {{ t('AI-like') }}
+      </span>
+      {% if profile.enrichment.is_hosting %}
+      <span class="badge badge-info text-10">{{ t('Hosting ASN') }}</span>
+      {% endif %}
+    </div>
+    <button id="btn-whitelist" class="btn btn-outline btn-sm text-11">
+      <i class="fas fa-check"></i> {{ t('Mark as human') }}
+    </button>
+  </div>
+  <div class="detail-card-body-lg">
+    {% if (profile.ai_analysis.n_samples or 0) >= 10 %}
+    {% if profile.ai_analysis.features.source == "honeypot" %}
+    <div class="detail-inline-grid">
+      <div class="detail-stat-box">
+        <div class="mini-label">{{ t('Path Entropy') }}</div>
+        <div class="mini-value {% if profile.ai_analysis.features.path_entropy is not none and profile.ai_analysis.features.path_entropy < 2.0 %}text-danger{% else %}text-main{% endif %}">
+          {{ "%.2f"|format(profile.ai_analysis.features.path_entropy) if profile.ai_analysis.features.path_entropy is not none else '–' }}
+        </div>
+      </div>
+      <div class="detail-stat-box">
+        <div class="mini-label">{{ t('Repeat Path Ratio') }}</div>
+        <div class="mini-value {% if profile.ai_analysis.features.repeat_path_ratio is not none and profile.ai_analysis.features.repeat_path_ratio > 0.60 %}text-danger{% else %}text-main{% endif %}">
+          {{ "%.0f"|format(profile.ai_analysis.features.repeat_path_ratio * 100) if profile.ai_analysis.features.repeat_path_ratio is not none else '–' }}%
+        </div>
+      </div>
+      <div class="detail-stat-box">
+        <div class="mini-label">{{ t('XMLRPC Burst') }}</div>
+        <div class="mini-value {% if profile.ai_analysis.features.xmlrpc_burst_ratio is not none and profile.ai_analysis.features.xmlrpc_burst_ratio > 0.30 %}text-danger{% else %}text-main{% endif %}">
+          {{ "%.0f"|format(profile.ai_analysis.features.xmlrpc_burst_ratio * 100) if profile.ai_analysis.features.xmlrpc_burst_ratio is not none else '–' }}%
+        </div>
+      </div>
+      <div class="detail-stat-box">
+        <div class="mini-label">{{ t('CVE Coverage') }}</div>
+        <div class="mini-value {% if profile.ai_analysis.features.cve_coverage is not none and profile.ai_analysis.features.cve_coverage > 3 %}text-danger{% else %}text-main{% endif %}">
+          {{ profile.ai_analysis.features.cve_coverage if profile.ai_analysis.features.cve_coverage is not none else '–' }}
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <div class="detail-inline-grid">
+      <div class="detail-stat-box">
+        <div class="mini-label">{{ t('Timing Regularity (CoV)') }}</div>
+        <div class="mini-value {% if profile.ai_analysis.features.cov is not none and profile.ai_analysis.features.cov < 0.25 %}text-danger{% else %}text-main{% endif %}">
+          {{ "%.3f"|format(profile.ai_analysis.features.cov) if profile.ai_analysis.features.cov is not none else '–' }}
+        </div>
+      </div>
+      <div class="detail-stat-box">
+        <div class="mini-label">{{ t('Burstiness') }}</div>
+        <div class="mini-value {% if profile.ai_analysis.features.burstiness is not none and profile.ai_analysis.features.burstiness < -0.30 %}text-danger{% else %}text-main{% endif %}">
+          {{ "%.2f"|format(profile.ai_analysis.features.burstiness) if profile.ai_analysis.features.burstiness is not none else '–' }}
+        </div>
+      </div>
+      <div class="detail-stat-box">
+        <div class="mini-label">{{ t('APM') }}</div>
+        <div class="mini-value {% if profile.ai_analysis.features.apm is not none and profile.ai_analysis.features.apm > 30 %}text-danger{% else %}text-main{% endif %}">
+          {{ "%.1f"|format(profile.ai_analysis.features.apm) if profile.ai_analysis.features.apm is not none else '–' }}
+        </div>
+      </div>
+      <div class="detail-stat-box">
+        <div class="mini-label">{{ t('Pause Ratio') }}</div>
+        <div class="mini-value {% if profile.ai_analysis.features.pause_ratio is not none and profile.ai_analysis.features.pause_ratio < 0.05 %}text-danger{% else %}text-main{% endif %}">
+          {{ "%.2f"|format(profile.ai_analysis.features.pause_ratio) if profile.ai_analysis.features.pause_ratio is not none else '–' }}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+    {% if profile.ai_analysis.top_signals %}
+    <div class="detail-subline">
+      <strong class="text-main">{{ t('Top signals:') }}</strong>
+      {% for s in profile.ai_analysis.top_signals %}
+      <span class="badge badge-outline text-9 mr-1">{{ s }}</span>
+      {% endfor %}
+      <span>({{ t('confidence') }}: {{ "%.0f"|format(profile.ai_analysis.confidence * 100) }}%)</span>
+    </div>
+    {% endif %}
+
+    {# Phase 1+2 forensic panel · surface AI model self-disclosure (the
+       single highest-value forensic signal) and the family counts that
+       differentiate "scripted bot" from "headless LLM agent". #}
+    {% set _feat = profile.ai_analysis.features or {} %}
+    {% set _disclosed = _feat.ai_model_self_disclosed or '' %}
+    {% set _h_count = _feat.headless_signal_count or 0 %}
+    {% set _r_count = _feat.reasoning_bait_count or 0 %}
+    {% set _u_count = _feat.ua_ch_anomaly_count or 0 %}
+    {% set _cfp_count = _feat.client_fp_event_count or 0 %}
+    {% set _siem_cfp = _feat.siem_client_fp_event_count or 0 %}
+    {% set _primary_oat = _feat.primary_oat or '' %}
+    {% set _oat_label = _feat.primary_oat_label or '' %}
+    {% set _oat_codes = _feat.oat_codes or [] %}
+    {% if _disclosed or _h_count or _r_count or _u_count or _cfp_count or _siem_cfp or _primary_oat %}
+    <div class="detail-panel-soft is-danger">
+      <div class="detail-panel-head">
+        <span>{{ t('Phase 1 + 2 · anti-AI signals') }}</span>
+        {% if _primary_oat %}
+        <span class="badge badge-danger text-10" title="{{ t('OWASP Automated Threats classification') }}">
+          {{ _primary_oat }}{% if _oat_label %} · {{ _oat_label }}{% endif %}
+        </span>
+        {% endif %}
+      </div>
+      {% if _disclosed %}
+      <div class="detail-header-actions mb-2">
+        <span class="cell-note">{{ t('AI Model Self-Disclosed:') }}</span>
+        <strong class="mono text-13 text-danger">{{ _disclosed }}</strong>
+      </div>
+      {% endif %}
+      <div class="detail-inline-grid">
+        <div class="detail-stat-box">
+          <div class="mini-label">{{ t('Headless signals') }}</div>
+          <div class="mini-value {% if _h_count >= 2 %}text-danger{% elif _h_count >= 1 %}text-warning{% else %}text-main{% endif %}">{{ _h_count }}</div>
+        </div>
+        <div class="detail-stat-box">
+          <div class="mini-label">{{ t('Reasoning baits') }}</div>
+          <div class="mini-value {% if _r_count >= 1 %}text-danger{% else %}text-main{% endif %}">{{ _r_count }}</div>
+        </div>
+        <div class="detail-stat-box">
+          <div class="mini-label">{{ t('Sec-CH-UA anomalies') }}</div>
+          <div class="mini-value {% if _u_count >= 1 %}text-warning{% else %}text-main{% endif %}">{{ _u_count }}</div>
+        </div>
+        <div class="detail-stat-box">
+          <div class="mini-label">{{ t('Client fp events') }}</div>
+          <div class="mini-value">{{ _cfp_count }}</div>
+        </div>
+        <div class="detail-stat-box">
+          <div class="mini-label">{{ t('SIEM client_fp') }}</div>
+          <div class="mini-value">{{ _siem_cfp }}</div>
+        </div>
+      </div>
+      {% set _trap_types = _feat.trap_types or [] %}
+      {% if _trap_types %}
+      <div class="detail-signal-strip">
+        <span class="text-dim">{{ t('Trap types fired:') }}</span>
+        {% for trap in _trap_types %}
+        <span class="badge badge-outline text-9">{{ trap }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% if _oat_codes %}
+      <div class="detail-signal-strip">
+        <span class="text-dim">{{ t('OWASP OAT categories:') }}</span>
+        {% for c in _oat_codes %}
+        <span class="tag-chip tag-danger">{{ c }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="detail-empty">
+      {{ t('Not enough samples') }} ({{ profile.ai_analysis.n_samples }}) {{ t('to compute a reliable AI behavioral profile.') }}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ── Why this score: RF feature attribution + heuristic scorers ─────── -->
+<div class="data-card" id="ai-explain-card">
+  <div class="card-header">
+    <h3><i class="fas fa-diagram-project"></i> {{ t('Why this score') }}</h3>
+    <span class="badge badge-outline text-11 null-value" id="explain-label">&#8211;</span>
+  </div>
+  <div class="detail-card-body">
+    <div id="explain-status" class="detail-empty">{{ t('Loading…') }}</div>
+    <div id="explain-body" class="hidden">
+      <div class="metric-tiles" id="explain-tiles"></div>
+      <div class="chart-grid explain-lists">
+        <div>
+          <div class="field-label">{{ t('Top feature contributions') }}</div>
+          <div id="explain-contributions"></div>
+        </div>
+        <div>
+          <div class="field-label">{{ t('Heuristic scorer breakdown') }}</div>
+          <div id="explain-heuristics"></div>
+        </div>
+      </div>
+      <div id="explain-traps-wrap" class="hidden">
+        <div class="field-label">{{ t('Honeypot trap contributions') }}</div>
+        <div id="explain-traps" class="explain-chip-row"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── JA4 TLS fingerprint ─────────────────────────────────────────── -->
+<div class="data-card">
+  <div class="card-header"><h3><i class="fas fa-fingerprint"></i> {{ t('JA4 TLS Fingerprint') }}</h3></div>
+  <div class="detail-card-body">
+    <div id="ja4-status" class="detail-empty">{{ t('Loading…') }}</div>
+    <div id="ja4-summary" class="hidden mb-1 text-12"></div>
+    <div class="table-scroll">
+    <table id="ja4-table" class="hidden">
+      <thead>
+        <tr>
+          <th>{{ t('JA4') }}</th>
+          <th>{{ t('Client') }}</th>
+          <th>{{ t('Kind') }}</th>
+          <th>{{ t('TLS') }}</th>
+          <th>{{ t('SNI') }}</th>
+          <th>{{ t('ALPN') }}</th>
+          <th>{{ t('Hits') }}</th>
+        </tr>
+      </thead>
+      <tbody id="ja4-body"></tbody>
+    </table>
+    </div>
+  </div>
+</div>
+<script>
+(function() {
+  var IP = {{ profile.ip | tojson }};
+  // escapeHtml is defined globally in base.html <head>.
+  function kindBadge(k) {
+    var cls = {browser: 'success', library: 'warning', ai_agent: 'danger', scanner: 'danger'}[k] || 'outline';
+    return '<span class="badge badge-' + cls + ' text-9">' + escapeHtml(k || 'unknown') + '</span>';
+  }
+  fetch('/api/ja4/' + encodeURIComponent(IP)).then(function(r) { return r.json(); }).then(function(data) {
+    var status = document.getElementById('ja4-status');
+    var summary = document.getElementById('ja4-summary');
+    var table = document.getElementById('ja4-table');
+    var body = document.getElementById('ja4-body');
+    if (data.error || !data.summary) {
+      status.textContent = 'JA4 lookup unavailable.';
+      return;
+    }
+    var s = data.summary;
+    if (!s.distinct_ja4) {
+      status.textContent = 'No JA4 observations yet for this IP. Lab traffic must include TLS for the worker to pick it up.';
+      return;
+    }
+    status.classList.add('hidden');
+    var kindParts = Object.entries(s.kinds || {}).map(function(kv) {
+      return '<span class="mr-1">' + kindBadge(kv[0]) + ' <span class="mono">' + kv[1] + '</span></span>';
+    }).join('');
+    summary.innerHTML = '<strong>' + s.distinct_ja4 + ' distinct JA4</strong> · ' + kindParts;
+    summary.classList.remove('hidden');
+    table.classList.remove('hidden');
+    var top = s.top || [];
+    body.innerHTML = top.map(function(r) {
+      return '<tr>' +
+        '<td class="mono text-10">' + escapeHtml(r.ja4) + '</td>' +
+        '<td>' + escapeHtml(r.client_name || '–') + '</td>' +
+        '<td>' + kindBadge(r.client_kind) + '</td>' +
+        '<td class="mono text-11">' + escapeHtml(r.tls_version || '?') + '</td>' +
+        '<td class="text-11">' + escapeHtml(r.sni || '–') + '</td>' +
+        '<td class="mono text-11">' + escapeHtml(r.alpn || '–') + '</td>' +
+        '<td class="mono text-11">' + (r.hits || 0) + '</td>' +
+      '</tr>';
+    }).join('');
+  }).catch(function(e) {
+    document.getElementById('ja4-status').textContent = 'JA4 load failed: ' + e.message;
+  });
+})();
+</script>
+
+<!-- ── Correlated identity (cross-IP) ──────────────────────────────── -->
+{% if identity %}
+{% set _sig = {'device_fp': 'Device fp', 'cookie': 'Cookie', 'weak_triplet': 'JA4+UA'} %}
+{% set _others = identity.members | rejectattr('src_ip', 'equalto', profile.ip) | list %}
+<div class="data-card">
+  <div class="card-header">
+    <div class="detail-header-actions">
+      <h3><i class="fas fa-fingerprint"></i> {{ t('Correlated Identity') }}</h3>
+      <span class="id-badge id-badge-{{ identity.confidence }}">{{ identity.confidence }}</span>
+      <span class="id-mono id-detail-id">{{ identity.cluster_id }}</span>
+    </div>
+    <a href="/identities" class="btn btn-outline btn-sm text-11">
+      <i class="fas fa-project-diagram"></i> {{ t('Open Identities') }}
+    </a>
+  </div>
+  <div class="detail-card-body-lg">
+    <div class="id-facts">
+      <div class="id-fact">
+        <span class="id-fact-v">{{ identity.ip_count }}</span>
+        <span class="id-fact-k">{{ t('Correlated IPs') }}</span>
+      </div>
+      <div class="id-fact">
+        <span class="id-fact-v">{{ identity.session_count }}</span>
+        <span class="id-fact-k">{{ t('Sessions') }}</span>
+      </div>
+      <div class="id-fact">
+        <span class="id-fact-v">{{ identity.request_count }}</span>
+        <span class="id-fact-k">{{ t('Requests') }}</span>
+      </div>
+      <div class="id-fact">
+        <span class="id-fact-v id-score {% if (identity.ai_score or 0) >= 70 %}id-score-high{% elif (identity.ai_score or 0) >= 40 %}id-score-mid{% endif %}">{{ identity.ai_score }}</span>
+        <span class="id-fact-k">{{ t('AI score') }}</span>
+      </div>
+      <div class="id-fact id-fact-wide">
+        <span class="id-fact-v">
+          {% for r in identity.link_reasons %}<span class="id-sig id-sig-{{ r }}">{{ t(_sig.get(r, r)) }}</span>{% else %}<span class="id-sig id-sig-none">{{ t('IP only') }}</span>{% endfor %}
+        </span>
+        <span class="id-fact-k">{{ t('Signals') }}</span>
+      </div>
+    </div>
+    {% if _others %}
+    <div class="id-linked">
+      <div class="id-fp-k">{{ t('Also seen under these IPs') }}</div>
+      <div class="id-linked-ips">
+        {% for m in _others %}
+        <a href="/cti/attacker/{{ m.src_ip }}" class="id-ip-chip">
+          <span class="id-mono">{{ m.src_ip }}</span>
+          <span class="id-ip-chip-meta">{{ m.request_count }} {{ t('req') }} · {{ t('AI') }} {{ m.ai_score }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <p class="detail-subline">{{ t('No other IP correlated to this actor yet. The fingerprint is tracked; a match appears here if it returns under a new IP.') }}</p>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<!-- ── Linked R&D sessions ─────────────────────────────────────────── -->
+<div class="data-card">
+  <div class="card-header"><h3><i class="fas fa-flask"></i> {{ t('Linked R&D Sessions') }}</h3></div>
+  <div class="detail-card-body">
+    <div id="rd-link-status" class="loading-inline mb-1">{{ t('Loading…') }}</div>
+    <div class="table-scroll">
+    <table id="rd-link-table" class="hidden">
+      <thead>
+        <tr>
+          <th>{{ t('Session') }}</th>
+          <th>{{ t('Model') }}</th>
+          <th>{{ t('Mission') }}</th>
+          <th>{{ t('Method') }}</th>
+          <th>{{ t('Expected') }}</th>
+          <th>Δ</th>
+        </tr>
+      </thead>
+      <tbody id="rd-link-body"></tbody>
+    </table>
+    </div>
+  </div>
+</div>
+<script>
+(function() {
+  var IP = {{ profile.ip | tojson }};
+  // escapeHtml is defined globally in base.html <head>.
+  function deltaBadge(d) {
+    if (d == null) return '<span class="badge badge-outline text-9">–</span>';
+    var cls = 'success';
+    if (d > 30) cls = 'danger'; else if (d > 10) cls = 'warning'; else if (d < -30) cls = 'info';
+    return '<span class="badge badge-' + cls + ' text-9">' + (d > 0 ? '+' : '') + d + '</span>';
+  }
+  // Fetch all correlations and filter by IP (lightweight; the dataset is small)
+  fetch('/api/rd/correlations?days=365&limit=1000').then(function(r) { return r.json(); }).then(function(data) {
+    var rows = ((data && data.rows) || []).filter(function(r) { return r.attacker_ip === IP; });
+    var status = document.getElementById('rd-link-status');
+    var tbl = document.getElementById('rd-link-table');
+    var body = document.getElementById('rd-link-body');
+    if (!rows.length) {
+      status.textContent = 'No R&D session linked to this IP yet.';
+      return;
+    }
+    status.innerHTML = rows.length + ' session(s) linked.' + (rows.length > 1 ? ' <span class="badge badge-warning text-9">cross-session attacker</span>' : '');
+    tbl.classList.remove('hidden');
+    body.innerHTML = rows.map(function(r) {
+      var mc = r.correlation_method === 'header' ? 'success' : (r.correlation_method === 'manual' ? 'info' : 'warning');
+      return '<tr>' +
+        '<td class="mono text-10"><a href="/sessions/' + encodeURIComponent(r.session_filename) + '" class="text-accent">' + escapeHtml(r.session_filename) + '</a></td>' +
+        '<td><span class="badge badge-info text-9">' + escapeHtml(r.model || '–') + '</span></td>' +
+        '<td class="text-11">' + escapeHtml((r.mission || '').slice(0, 40)) + '</td>' +
+        '<td><span class="badge badge-' + mc + ' text-9">' + escapeHtml(r.correlation_method) + '</span></td>' +
+        '<td class="mono text-11">' + (r.expected_ai_score == null ? '–' : r.expected_ai_score) + '</td>' +
+        '<td>' + deltaBadge(r.score_delta) + '</td>' +
+      '</tr>';
+    }).join('');
+  }).catch(function(e) {
+    document.getElementById('rd-link-status').textContent = 'Load failed: ' + e.message;
+  });
+})();
+</script>
+
+<!-- ── MITRE & Sources ─────────────────────────────────────────────── -->
+<div class="layout-grid-2">
+  <div class="data-card">
+    <div class="card-header">
+      <h3><i class="fas fa-bullseye"></i> {{ t('MITRE ATT&CK') }}</h3>
+    </div>
+    <div class="pad-lg">
+      <div class="mb-4">
+        <div class="section-label">{{ t('Techniques') }}</div>
+        <div class="explain-chip-row">
+          {% for technique in profile.mitre_techniques %}
+          <span class="badge badge-warning text-10" title="{{ t('MITRE ATT&CK technique') }}">{{ technique }}</span>
+          {% else %}
+          <span class="loading-inline">{{ t('No MITRE techniques mapped') }}</span>
+          {% endfor %}
+        </div>
+      </div>
+      <div>
+        <div class="section-label">{{ t('Tactics') }}</div>
+        <div class="explain-chip-row">
+          {% for tactic in profile.mitre_tactics %}
+          <span class="badge badge-info text-10">{{ tactic }}</span>
+          {% else %}
+          <span class="loading-inline">{{ t('No tactics mapped') }}</span>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="data-card">
+    <div class="card-header">
+      <h3><i class="fas fa-layer-group"></i> {{ t('Sources Crossed') }}</h3>
+    </div>
+    <div class="pad-lg">
+      {% for source, count in profile.sources.items() %}
+      <div class="split-row text-12 mb-1">
+        <strong>{{ source }}</strong>
+        <span class="mono">{{ count }} {{ t('events') }}</span>
+      </div>
+      {% else %}
+      <span class="loading-inline">{{ t('No correlated sources') }}</span>
+      {% endfor %}
+      <div class="soft-divider">
+        <div class="cell-note">
+          {{ t('Multi-vector:') }} <span class="badge badge-{% if profile.multi_vector %}danger{% else %}outline{% endif %} text-10">{% if profile.multi_vector %}{{ t('YES') }}{% else %}{{ t('NO') }}{% endif %}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── External CTI (AbuseIPDB + Shodan) ───────────────────────────── -->
+<div class="data-card">
+  <div class="card-header">
+    <div class="detail-header-actions">
+      <h3><i class="fas fa-satellite-dish"></i> {{ t('External Intelligence') }}</h3>
+      {% if profile.enrichment.abuse_checked_at %}
+      <span class="badge badge-outline text-10" title="{{ t('Last AbuseIPDB refresh') }}">
+        {{ t('AbuseIPDB') }} · {{ profile.enrichment.abuse_checked_at[:19] }}
+      </span>
+      {% endif %}
+      {% if profile.enrichment.shodan_checked_at %}
+      <span class="badge badge-outline text-10" title="{{ t('Last Shodan refresh') }}">
+        {{ t('Shodan') }} · {{ profile.enrichment.shodan_checked_at[:19] }}
+      </span>
+      {% endif %}
+    </div>
+    <div class="panel-actions">
+      <button id="btn-refresh-abuse" class="btn btn-outline btn-sm" type="button">
+        <i class="fas fa-sync"></i> {{ t('Refresh AbuseIPDB') }}
+      </button>
+      <button id="btn-refresh-shodan" class="btn btn-outline btn-sm" type="button">
+        <i class="fas fa-search-location"></i> {{ t('Refresh Shodan') }}
+      </button>
+    </div>
+  </div>
+  <div class="pad-lg">
+    <div class="layout-grid-2">
+      <div>
+        <h4 class="section-label">{{ t('AbuseIPDB') }}</h4>
+        {% if profile.enrichment.abuse_score is not none %}
+        <div class="detail-header-actions mb-2">
+          <div class="progress-bar">
+            <div class="progress-fill {% if (profile.enrichment.abuse_score or 0) > 50 %}is-danger{% elif (profile.enrichment.abuse_score or 0) > 25 %}is-warning{% else %}is-ok{% endif %}" style="width:{{ profile.enrichment.abuse_score or 0 }}%"></div>
+          </div>
+          <strong class="mono text-13">{{ profile.enrichment.abuse_score }}%</strong>
+        </div>
+        <div class="text-11 text-dim">
+          {% if profile.enrichment.abuse_total_reports %}<div><strong>{{ t('Reports:') }}</strong> {{ profile.enrichment.abuse_total_reports }}</div>{% endif %}
+          {% if profile.enrichment.abuse_last_reported_at %}<div><strong>{{ t('Last reported:') }}</strong> {{ profile.enrichment.abuse_last_reported_at }}</div>{% endif %}
+          {% if profile.enrichment.abuse_usage_type %}<div><strong>{{ t('Usage type:') }}</strong> {{ profile.enrichment.abuse_usage_type }}</div>{% endif %}
+          {% if profile.enrichment.abuse_domain %}<div><strong>{{ t('Domain:') }}</strong> {{ profile.enrichment.abuse_domain }}</div>{% endif %}
+        </div>
+        {% else %}
+        <div class="loading-inline">
+          {{ t('No AbuseIPDB record yet. IP may be too quiet to enrich, or quota exhausted.') }}
+        </div>
+        {% endif %}
+      </div>
+      <div>
+        <h4 class="section-label">{{ t('Shodan') }}</h4>
+        {% if profile.enrichment.shodan_checked_at %}
+        <div class="text-11 text-dim">
+          {% if profile.enrichment.shodan_org %}<div><strong>{{ t('Org:') }}</strong> {{ profile.enrichment.shodan_org }}</div>{% endif %}
+          {% if profile.enrichment.shodan_os %}<div><strong>{{ t('OS:') }}</strong> {{ profile.enrichment.shodan_os }}</div>{% endif %}
+          {% if profile.enrichment.shodan_last_update %}<div><strong>{{ t('Last seen:') }}</strong> {{ profile.enrichment.shodan_last_update }}</div>{% endif %}
+          {% if profile.enrichment.shodan_hostnames %}
+          <div class="mt-2"><strong>{{ t('Hostnames:') }}</strong>
+            {% for h in profile.enrichment.shodan_hostnames %}
+              <span class="badge badge-outline tag-chip">{{ h }}</span>
+            {% endfor %}
+          </div>
+          {% endif %}
+          <div class="mt-2"><strong>{{ t('Open ports:') }}</strong>
+            {% if profile.enrichment.shodan_ports %}
+              {% for p in profile.enrichment.shodan_ports %}
+                <span class="badge badge-info tag-chip">{{ p }}</span>
+              {% endfor %}
+            {% else %}
+              <span class="loading-inline">{{ t('none indexed') }}</span>
+            {% endif %}
+          </div>
+          {% if profile.enrichment.shodan_tags %}
+          <div class="mt-2"><strong>{{ t('Tags:') }}</strong>
+            {% for tag in profile.enrichment.shodan_tags %}
+              <span class="badge badge-warning tag-chip">{{ tag }}</span>
+            {% endfor %}
+          </div>
+          {% endif %}
+          {% if profile.enrichment.shodan_vulns %}
+          <div class="mt-2"><strong>{{ t('Vulns') }} ({{ profile.enrichment.shodan_vulns|length }}):</strong>
+            {% for v in profile.enrichment.shodan_vulns[:8] %}
+              <span class="badge badge-danger tag-chip">{{ v }}</span>
+            {% endfor %}
+            {% if profile.enrichment.shodan_vulns|length > 8 %}<span class="text-dim">+{{ profile.enrichment.shodan_vulns|length - 8 }}</span>{% endif %}
+          </div>
+          {% endif %}
+        </div>
+        {% else %}
+        <div class="loading-inline">
+          {{ t('Shodan not yet queried for this IP. Click "Refresh Shodan" to spend 1 query credit.') }}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Exports ─────────────────────────────────────────────────────── -->
+<div class="data-card">
+  <div class="card-header">
+    <h3><i class="fas fa-file-export"></i> {{ t('CTI Exports') }}</h3>
+  </div>
+  <div class="pad-lg panel-actions">
+    <a href="/api/cti/export/stix/{{ profile.ip }}" target="_blank" class="btn btn-outline btn-sm">
+      <i class="fas fa-code"></i> {{ t('STIX 2.1 JSON') }}
+    </a>
+    <button class="btn btn-outline btn-sm copy-btn" id="btn-copy-stix" type="button">
+      <i class="fas fa-copy"></i> {{ t('Copy STIX JSON') }}
+    </button>
+    <a href="/api/cti/export/misp/{{ profile.ip }}" target="_blank" class="btn btn-outline btn-sm">
+      <i class="fas fa-share-alt"></i> {{ t('MISP Event') }}
+    </a>
+    <a href="/api/cti/export/csv" target="_blank" class="btn btn-outline btn-sm">
+      <i class="fas fa-file-csv"></i> {{ t('Full CSV') }}
+    </a>
+  </div>
+</div>
+
+<!-- ── Timeline ────────────────────────────────────────────────────── -->
+<div class="data-card">
+  <div class="card-header">
+    <h3><i class="fas fa-stream"></i> {{ t('Unified Timeline') }} ({% if window_hours == 24 %}24h{% elif window_hours == 72 %}72h{% elif window_hours == 168 %}7d{% elif window_hours == 720 %}30d{% else %}{{ window_hours }}h{% endif %})</h3>
+    <span class="badge badge-info">{{ profile.timeline|length }} {{ t('events') }}</span>
+  </div>
+  <div style="max-height: 600px; overflow-y: auto;">
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 160px;">{{ t('Timestamp') }}</th>
+          <th style="width: 100px;">{{ t('Source') }}</th>
+          <th style="width: 120px;">{{ t('Event') }}</th>
+          <th style="width: 100px;">{{ t('Severity') }}</th>
+          <th>{{ t('MITRE') }}</th>
+          <th>{{ t('Details') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ev in profile.timeline %}
+        <tr>
+          <td class="mono cell-note">{{ ev.ts[:19] }}</td>
+          <td><span class="badge badge-outline text-9">{{ ev.source }}</span></td>
+          <td class="text-12">{{ ev.event_type }}</td>
+          <td>
+            <span class="badge badge-{% if ev.severity == 'high' %}danger{% elif ev.severity == 'medium' %}warning{% else %}info{% endif %} text-9">{{ ev.severity|upper }}</span>
+          </td>
+          <td class="mono text-10 text-accent">{{ ev.mitre_technique or '–' }}</td>
+          <td class="cell-note" style="word-break: break-all;">{{ ev.details[:80] }}{% if ev.details|length > 80 %}…{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="center-empty">{{ t('No events in timeline') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel-actions">
+  <a href="/cti" class="btn btn-outline btn-sm"><i class="fas fa-arrow-left"></i> {{ t('Back to CTI Dashboard') }}</a>
+</div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  /* ── Timeline window selector ─────────────────────────────────────── */
+  var sel = document.getElementById('timeline-window');
+  if (sel) {
+    sel.addEventListener('change', function() {
+      var url = new URL(window.location.href);
+      url.searchParams.set('hours', this.value);
+      window.location.href = url.toString();
+    });
+  }
+
+  /* ── Copy STIX JSON ───────────────────────────────────────────────── */
+  var btn = document.getElementById('btn-copy-stix');
+  if (btn) {
+    btn.addEventListener('click', function() {
+      var ip = '{{ profile.ip }}';
+      fetch('/api/cti/export/stix/' + ip)
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          var text = JSON.stringify(data, null, 2);
+          return navigator.clipboard.writeText(text);
+        })
+        .then(function() {
+          btn.classList.add('copied');
+          window.showToast('STIX JSON copied to clipboard', 'success');
+          setTimeout(function() { btn.classList.remove('copied'); }, 2000);
+        })
+        .catch(function(e) {
+          window.showToast('Copy failed: ' + e, 'error');
+        });
+    });
+  }
+  /* ── Refresh external CTI (AbuseIPDB / Shodan) ────────────────────── */
+  function refreshExternal(useShodan, btn) {
+    var ip = '{{ profile.ip }}';
+    var url = '/api/cti/refresh-external/' + ip + (useShodan ? '?shodan=true' : '');
+    var origLabel = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Refreshing…';
+    fetch(url, {method: 'POST'})
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data.error) throw new Error(data.error);
+        var q = data.quota || {};
+        var msg = useShodan
+          ? 'Shodan: ' + (q.shodan && q.shodan.used_today) + '/' + (q.shodan && q.shodan.daily_limit) + ' today'
+          : 'AbuseIPDB: ' + (q.abuseipdb && q.abuseipdb.used_today) + '/' + (q.abuseipdb && q.abuseipdb.daily_limit) + ' today';
+        window.showToast && window.showToast('Enrichment refreshed · ' + msg, 'success');
+        setTimeout(function() { window.location.reload(); }, 700);
+      })
+      .catch(function(e) {
+        btn.disabled = false;
+        btn.innerHTML = origLabel;
+        window.showToast && window.showToast('Refresh failed: ' + e.message, 'error');
+      });
+  }
+  var btnAbuse = document.getElementById('btn-refresh-abuse');
+  if (btnAbuse) btnAbuse.addEventListener('click', function() { refreshExternal(false, this); });
+  var btnShodan = document.getElementById('btn-refresh-shodan');
+  if (btnShodan) btnShodan.addEventListener('click', function() { refreshExternal(true, this); });
+
+  /* ── Whitelist IP (Mark as human) ─────────────────────────────────── */
+  function whitelistIP(ip) {
+    fetch('/api/whitelist-ip', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ip: ip, reason: 'manual_override'})
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (data.whitelisted) {
+        window.showToast(ip + ' marked as human', 'success');
+        var btn = document.getElementById('btn-whitelist');
+        if (btn) { btn.disabled = true; btn.textContent = '✓ Whitelisted'; }
+      } else {
+        window.showToast(data.detail || 'Failed', 'error');
+      }
+    })
+    .catch(function(e) {
+      window.showToast('Request failed: ' + e, 'error');
+    });
+  }
+  var btnWhitelist = document.getElementById('btn-whitelist');
+  if (btnWhitelist) {
+    btnWhitelist.addEventListener('click', function() { whitelistIP('{{ profile.ip }}'); });
+  }
+})();
+</script>
+<script>
+// AI score explanation. /api/ai/explain has existed with zero frontend
+// consumers; this is its first. It uses the base-exported window.escapeHtml
+// rather than a local copy, on purpose.
+(function() {
+  var IP = {{ profile.ip | tojson }};
+  var esc = window.escapeHtml;
+  var status = document.getElementById('explain-status');
+  var body = document.getElementById('explain-body');
+  if (!status || !body) return;
+
+  function pct(v) { return (v === null || v === undefined) ? '–' : Math.round(v * 100) + '%'; }
+  function num(v) { return (v === null || v === undefined) ? '–' : v; }
+
+  function tile(label, value) {
+    return '<div class="stat-card"><span class="stat-label">' + esc(label) +
+      '</span><span class="stat-value">' + esc(String(value)) + '</span></div>';
+  }
+  function barRow(label, valText, frac, title) {
+    var w = Math.max(0, Math.min(100, Math.round(frac * 100)));
+    return '<div class="fbar-row"><span class="fbar-label" title="' + esc(title || label) + '">' +
+      esc(label) + '</span><span class="fbar-track"><span class="fbar-fill" style="width:' + w +
+      '%"></span></span><span class="fbar-val">' + esc(valText) + '</span></div>';
+  }
+  function renderTiles(d) {
+    var host = document.getElementById('explain-tiles');
+    var lbl = document.getElementById('explain-label');
+    if (lbl && d.label) lbl.textContent = String(d.label).toUpperCase();
+    host.innerHTML =
+      tile('AI score', num(d.ai_score)) +
+      tile('ML probability', pct(d.ml_prob)) +
+      tile('Heuristic score', num(d.heuristic_score)) +
+      tile('Confidence', pct(d.confidence));
+  }
+  function renderContributions(rows) {
+    var host = document.getElementById('explain-contributions');
+    if (!host) return;
+    rows = (rows || []).slice(0, 10);
+    if (!rows.length) { host.innerHTML = '<div class="detail-empty">No feature contributions.</div>'; return; }
+    var max = rows.reduce(function(m, r) { return Math.max(m, r.contribution || 0); }, 0) || 1;
+    host.innerHTML = rows.map(function(r) {
+      var title = r.feature + (r.value !== null && r.value !== undefined ? ' = ' + r.value : '');
+      return barRow(r.feature, (r.contribution || 0).toFixed(3), (r.contribution || 0) / max, title);
+    }).join('');
+  }
+  function renderHeuristics(h) {
+    var host = document.getElementById('explain-heuristics');
+    if (!host) return;
+    var rows = Object.keys(h || {}).map(function(k) { return { name: k, score: Number(h[k]) || 0 }; })
+      .filter(function(r) { return r.score !== 0; })
+      .sort(function(a, b) { return b.score - a.score; });
+    if (!rows.length) { host.innerHTML = '<div class="detail-empty">No scorer fired.</div>'; return; }
+    var max = rows.reduce(function(m, r) { return Math.max(m, r.score); }, 0) || 1;
+    host.innerHTML = rows.map(function(r) {
+      return barRow(r.name, r.score.toFixed(1), r.score / max, r.name);
+    }).join('');
+  }
+  function renderTraps(traps) {
+    var wrap = document.getElementById('explain-traps-wrap');
+    var host = document.getElementById('explain-traps');
+    if (!wrap || !host || !traps || !traps.length) return;
+    wrap.classList.remove('hidden');
+    host.innerHTML = traps.map(function(tr) {
+      var d = tr.delta || 0;
+      var cls = d >= 15 ? 'danger' : (d >= 5 ? 'warning' : 'outline');
+      return '<span class="badge badge-' + cls + ' text-11">' + esc(tr.trap_type || '?') + ' +' + d + '</span>';
+    }).join('');
+  }
+
+  fetch('/api/ai/explain/' + encodeURIComponent(IP))
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      if (!d || d.available === false || d.error) {
+        status.textContent = (d && d.reason === 'no_model')
+          ? 'No trained model is available to explain this score.'
+          : 'Not enough evidence to explain this score.';
+        return;
+      }
+      status.classList.add('hidden');
+      body.classList.remove('hidden');
+      renderTiles(d);
+      renderContributions(d.contributions);
+      renderHeuristics(d.heuristic_breakdown);
+      renderTraps(d.trap_breakdown);
+    })
+    .catch(function() { status.textContent = 'Score explanation unavailable.'; });
+})();
+</script>
+{% endblock %}

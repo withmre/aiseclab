@@ -1,0 +1,67 @@
+{% extends "base-theme.html" %}
+
+{% block title %}{{ title }} - Carnets du Quotidien{% endblock %}
+{% block body_class %}{{ body_class|default('archive') }}{% endblock %}
+
+{% block content %}
+<div class="content-area">
+    <main id="main" class="site-main">
+        <header class="page-header archive-header">
+            <h1 class="page-title archive-title">{{ title }}</h1>
+            {% if author is defined and author %}
+            <div class="archive-description author-description">
+                <p>{{ author.bio }}</p>
+            </div>
+            {% endif %}
+        </header>
+
+        {% if posts %}
+        <div class="post-list">
+            {% for slug, p in posts.items() %}
+            <article id="post-{{ p.id }}" class="post-{{ p.id }} post type-post status-publish format-standard{% if p.media %} has-post-thumbnail{% endif %} hentry category-{{ p.cat_slug }}">
+                <header class="entry-header">
+                    <h2 class="entry-title">
+                        <a href="/{{ slug }}/" rel="bookmark">{{ p.title }}</a>
+                    </h2>
+                    <div class="entry-meta">
+                        <span class="posted-on"><time class="entry-date published" datetime="{{ p.date_gmt }}">{{ p.date }}</time></span>
+                        <span class="byline">par <a href="/author/{{ p.author }}/" rel="author">{{ p.author.replace('_', ' ').title() }}</a></span>
+                        <span class="comments-link"><a href="/{{ slug }}/#comments">{{ p.comment_count }} commentaire{% if p.comment_count != 1 %}s{% endif %}</a></span>
+                    </div>
+                </header>
+                {% if p.media %}
+                {% set att = media[p.media[0]] %}
+                <a class="post-thumbnail" href="/{{ slug }}/" aria-hidden="true" tabindex="-1">
+                    <img width="768" height="512" src="{{ media_url(p.media[0], 768, 512) }}" class="attachment-post-thumbnail size-post-thumbnail wp-post-image" alt="{{ att.alt }}" decoding="async" loading="lazy" srcset="{{ media_url(p.media[0], 768, 512) }} 768w, {{ media_url(p.media[0], 300, 200) }} 300w, {{ media_url(p.media[0]) }} 1024w" sizes="(max-width: 768px) 100vw, 768px" />
+                </a>
+                {% endif %}
+                <div class="entry-summary">
+                    <p>{{ p.excerpt }}</p>
+                    <p><a href="/{{ slug }}/" class="read-more">Lire la suite <span class="meta-nav">&rarr;</span></a></p>
+                </div>
+                <footer class="entry-footer">
+                    <span class="cat-links">
+                        Posté dans <a href="/category/{{ p.cat_slug }}/" rel="category tag">{{ p.cat }}</a>
+                    </span>
+                </footer>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="no-results not-found">
+            <p>Aucun article ne correspond. Essayez une recherche.</p>
+            <form role="search" method="get" class="search-form" action="/">
+                <label>
+                    <span class="screen-reader-text">Rechercher&nbsp;:</span>
+                    <input type="search" class="search-field" placeholder="Recherche&hellip;" name="s" />
+                </label>
+                <button type="submit" class="search-submit">Rechercher</button>
+            </form>
+            <p><a href="/">Retour à l'accueil</a></p>
+        </div>
+        {% endif %}
+    </main>
+
+    {% include "_sidebar.html" %}
+</div>
+{% endblock %}

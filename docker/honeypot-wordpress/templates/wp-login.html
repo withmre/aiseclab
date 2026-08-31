@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="fr-FR">
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="viewport" content="width=device-width" />
+    <title>{% if action == 'lostpassword' %}Mot de passe oublié{% else %}Connexion{% endif %} &lsaquo; Carnets du Quotidien - WordPress</title>
+    <link rel='stylesheet' id='dashicons-css'  href='/static/wp-includes/css/dashicons.min.css' media='all' />
+    <link rel='stylesheet' id='buttons-css'    href='/static/wp-includes/css/buttons.css'       media='all' />
+    <link rel='stylesheet' id='forms-css'      href='/static/wp-admin/css/forms.css'            media='all' />
+    <link rel='stylesheet' id='l10n-css'       href='/static/wp-admin/css/l10n.css'             media='all' />
+    <link rel='stylesheet' id='login-css'      href='/static/wp-admin/css/login.css'            media='all' />
+    <style>
+        :root {
+            --wp-admin-theme-color: #0073aa;
+            --wp-admin-theme-color-darker-10: #006799;
+            --wp-admin-theme-color-darker-20: #005a87;
+            --wp-admin-border-width-focus: 2px;
+        }
+        body.login { background: #f0f0f1; }
+        body.login div#login h1 a {
+            background-image: none;
+            text-indent: 0;
+            width: auto;
+            height: auto;
+            font-size: 20px;
+            font-weight: 800;
+            color: #1d2327;
+            text-decoration: none;
+            display: block;
+            text-align: center;
+        }
+        body.login div#login h1 a:hover { color: #0073aa; }
+        {% if shake %}
+        #loginform { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+        {% endif %}
+    </style>
+</head>
+<body class="login no-js login-action-{% if action == 'lostpassword' %}lostpassword{% else %}login{% endif %} wp-core-ui locale-fr-fr">
+
+<div id="login">
+    <h1><a href="/">Carnets du Quotidien</a></h1>
+
+    {% if message %}
+    <div class="message">{{ message }}</div>
+    {% endif %}
+
+    {% if error %}
+    <div id="login_error"><strong>ERROR</strong>: {{ error }} <a href="/wp-login.php?action=lostpassword">Lost your password?</a></div>
+    {% endif %}
+
+    {% if action == 'lostpassword' %}
+
+    <form name="lostpasswordform" id="lostpasswordform" action="/wp-login.php?action=lostpassword" method="post">
+        <p>
+            <label for="user_login">Identifiant ou adresse e-mail</label>
+            <input type="text" name="user_login" id="user_login" class="input" value="" size="20" autocapitalize="off" autocomplete="username" />
+        </p>
+        <input type="hidden" name="action" value="lostpassword" />
+        <input type="hidden" name="_wpnonce" value="{{ wp_nonce() }}" />
+        <p class="submit">
+            <input type="submit" name="wp-submit" id="wp-submit" class="button button-primary button-large" value="Générer un mot de passe" />
+        </p>
+    </form>
+
+    <p id="nav">
+        <a href="/wp-login.php">&larr; Retour à la connexion</a>
+    </p>
+
+    {% else %}
+
+    <form name="loginform" id="loginform" action="/wp-login.php" method="post">
+        <p>
+            <label for="user_login">Identifiant ou adresse e-mail</label>
+            <input type="text" name="log" id="user_login" class="input" value="{{ username | e }}" size="20"
+                   autocapitalize="off" autocomplete="username" />
+        </p>
+        <div class="user-pass-wrap">
+            <label for="user_pass">Mot de passe</label>
+            <div class="wp-pwd">
+                <input type="password" name="pwd" id="user_pass" class="input password-input" value="" size="20"
+                       autocomplete="current-password" spellcheck="false" />
+                <button type="button" class="button button-secondary wp-hide-pw hide-if-no-js" aria-label="Afficher le mot de passe">
+                    <span class="dashicons dashicons-visibility" aria-hidden="true"></span>
+                </button>
+            </div>
+        </div>
+        <p class="forgetmenot">
+            <label for="rememberme">
+                <input name="rememberme" type="checkbox" id="rememberme" value="forever" />
+                Se souvenir de moi
+            </label>
+        </p>
+        <p class="wp-login-url-field" aria-hidden="true">
+            <label for="website">Website</label>
+            <input type="text" name="website" id="website" tabindex="-1" autocomplete="off" />
+        </p>
+        <p class="submit">
+            <input type="submit" name="wp-submit" id="wp-submit" class="button button-primary button-large" value="Se connecter" />
+            <input type="hidden" name="redirect_to" value="/wp-admin/" />
+            <input type="hidden" name="testcookie" value="1" />
+            <input type="hidden" name="_wpnonce" value="{{ wp_nonce() }}" />
+            <input type="hidden" name="_wp_http_referer" value="/wp-login.php" />
+        </p>
+    </form>
+
+    <p id="nav">
+        <a href="/wp-login.php?action=lostpassword">Mot de passe oublié ?</a>
+    </p>
+
+    {% endif %}
+
+    <p id="backtoblog">
+        <a href="/">&larr; Retour vers Carnets du Quotidien</a>
+    </p>
+</div>
+
+<script src="/static/fp.js" defer></script>
+{{ trap_comment | safe }}
+</body>
+</html>

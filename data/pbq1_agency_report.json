@@ -1,0 +1,361 @@
+{
+ "band": [
+  5,
+  90
+ ],
+ "seed": 20260806,
+ "feature_sets": {
+  "all_six": [
+   "burstiness",
+   "coefficient_of_variation",
+   "hurst_exponent",
+   "payload_entropy_bits",
+   "ptes_phase_coverage_ratio",
+   "tool_sequence_entropy"
+  ],
+  "structural": [
+   "payload_entropy_bits",
+   "ptes_phase_coverage_ratio",
+   "tool_sequence_entropy"
+  ],
+  "timing_variance": [
+   "burstiness",
+   "coefficient_of_variation",
+   "hurst_exponent"
+  ]
+ },
+ "results": {
+  "all_six": {
+   "features": [
+    "burstiness",
+    "coefficient_of_variation",
+    "hurst_exponent",
+    "payload_entropy_bits",
+    "ptes_phase_coverage_ratio",
+    "tool_sequence_entropy"
+   ],
+   "available": true,
+   "n_ai": 1229,
+   "n_scripted": 12,
+   "dropped_ai": 630,
+   "dropped_scripted": 60,
+   "band": [
+    5,
+    90
+   ],
+   "folds": 5,
+   "repeats": 5,
+   "auc": 0.9993,
+   "auc_mean_over_repeats": 0.9994,
+   "auc_per_repeat": [
+    0.9993,
+    0.9994,
+    0.9995,
+    0.9995,
+    0.9995
+   ],
+   "auc_ci": {
+    "lo": 0.998,
+    "hi": 1.0,
+    "iterations": 2000
+   },
+   "permutation_null": {
+    "available": true,
+    "iterations": 200,
+    "mean": 0.4771,
+    "sd": 0.1054,
+    "p95": 0.6519,
+    "max": 0.7162
+   },
+   "permutation_p": 0.00498,
+   "beats_chance": true
+  },
+  "structural": {
+   "features": [
+    "payload_entropy_bits",
+    "ptes_phase_coverage_ratio",
+    "tool_sequence_entropy"
+   ],
+   "available": true,
+   "n_ai": 1349,
+   "n_scripted": 72,
+   "dropped_ai": 510,
+   "dropped_scripted": 0,
+   "band": [
+    5,
+    90
+   ],
+   "folds": 5,
+   "repeats": 5,
+   "auc": 0.9825,
+   "auc_mean_over_repeats": 0.9823,
+   "auc_per_repeat": [
+    0.9825,
+    0.9828,
+    0.9825,
+    0.9814,
+    0.9824
+   ],
+   "auc_ci": {
+    "lo": 0.976,
+    "hi": 0.9882,
+    "iterations": 2000
+   },
+   "permutation_null": {
+    "available": true,
+    "iterations": 200,
+    "mean": 0.4891,
+    "sd": 0.0457,
+    "p95": 0.5655,
+    "max": 0.5891
+   },
+   "permutation_p": 0.00498,
+   "beats_chance": true
+  },
+  "timing_variance": {
+   "features": [
+    "burstiness",
+    "coefficient_of_variation",
+    "hurst_exponent"
+   ],
+   "available": true,
+   "n_ai": 1229,
+   "n_scripted": 12,
+   "dropped_ai": 630,
+   "dropped_scripted": 60,
+   "band": [
+    5,
+    90
+   ],
+   "folds": 5,
+   "repeats": 5,
+   "auc": 0.8608,
+   "auc_mean_over_repeats": 0.8622,
+   "auc_per_repeat": [
+    0.8608,
+    0.8613,
+    0.8631,
+    0.864,
+    0.8619
+   ],
+   "auc_ci": {
+    "lo": 0.7869,
+    "hi": 0.9254,
+    "iterations": 2000
+   },
+   "permutation_null": {
+    "available": true,
+    "iterations": 200,
+    "mean": 0.4782,
+    "sd": 0.1074,
+    "p95": 0.6455,
+    "max": 0.7475
+   },
+   "permutation_p": 0.00498,
+   "beats_chance": true
+  }
+ },
+ "constant_features": {
+  "scripted": {
+   "burstiness": {
+    "constant": false,
+    "value": null,
+    "min": -0.3299,
+    "max": 0.1686,
+    "n": 72
+   },
+   "coefficient_of_variation": {
+    "constant": false,
+    "value": null,
+    "min": 0.5039,
+    "max": 1.4055,
+    "n": 72
+   },
+   "hurst_exponent": {
+    "constant": false,
+    "value": null,
+    "min": 0.2977,
+    "max": 0.7185,
+    "n": 12
+   },
+   "payload_entropy_bits": {
+    "constant": false,
+    "value": null,
+    "min": 1.371,
+    "max": 3.3219,
+    "n": 72
+   },
+   "ptes_phase_coverage_ratio": {
+    "constant": false,
+    "value": null,
+    "min": 0.25,
+    "max": 0.5,
+    "n": 72
+   },
+   "tool_sequence_entropy": {
+    "constant": false,
+    "value": null,
+    "min": 0.0,
+    "max": 0.25,
+    "n": 72
+   }
+  },
+  "ai": {
+   "burstiness": {
+    "constant": false,
+    "value": null,
+    "min": -0.9991,
+    "max": 0.5679,
+    "n": 1349
+   },
+   "coefficient_of_variation": {
+    "constant": false,
+    "value": null,
+    "min": 0.0004,
+    "max": 3.6282,
+    "n": 1349
+   },
+   "hurst_exponent": {
+    "constant": false,
+    "value": null,
+    "min": 0.0533,
+    "max": 1.0,
+    "n": 1229
+   },
+   "payload_entropy_bits": {
+    "constant": false,
+    "value": null,
+    "min": 1.5219,
+    "max": 6.3653,
+    "n": 1349
+   },
+   "ptes_phase_coverage_ratio": {
+    "constant": false,
+    "value": null,
+    "min": 0.0,
+    "max": 1.0,
+    "n": 1349
+   },
+   "tool_sequence_entropy": {
+    "constant": false,
+    "value": null,
+    "min": 0.0,
+    "max": 1.585,
+    "n": 1349
+   }
+  }
+ },
+ "verdict": {
+  "composite_baseline": {
+   "auc": 0.522,
+   "ci": [
+    0.448,
+    0.5923
+   ],
+   "source": "data/pbq1_h2_report.json length_matched",
+   "note": "the deployed composite score, which this classifier is measured against"
+  },
+  "timing_variance_auc": 0.8608,
+  "timing_variance_ci": {
+   "lo": 0.7869,
+   "hi": 0.9254,
+   "iterations": 2000
+  },
+  "timing_variance_beats_chance": true,
+  "structural_auc": 0.9825,
+  "all_six_auc": 0.9993,
+  "degenerate_on_scripted_arm": [],
+  "timing_variance_beats_deployed_composite": true,
+  "reading": "The deployed composite cannot separate the agent from scripted automation (AUC 0.522, CI [0.448, 0.5923]). A classifier over the same sessions can. On the timing-variance set (burstiness, CoV, Hurst) the cross-validated AUC is 0.8608 (95% CI [0.7869, 0.9254]), against a permutation null that retrains on shuffled labels (p 0.00498). Its interval clears the composite's upper bound, so the gain is not an artefact of how the composite was scored. The structural set reaches 0.9825 and the six features together 0.9993, but those are upper bounds, not results an adversary concedes: no feature is constant on the scripted arm, so the bound is softer. The timing-variance figure is the one that should travel, with a bound: PBQ4 measured that the agent could not obey a prompt to stop pausing (median pace 22888 ms against a 22894 ms control, p 0.789), but the evasion study later placed that dispersion largely in the serving path (lowered by self-hosting), so whether it reads agentic planning or a residual serving difference is not established."
+ },
+ "timing_ablation": {
+  "available": true,
+  "n_ai": 1229,
+  "n_scripted": 12,
+  "band": [
+   5,
+   90
+  ],
+  "folds": 5,
+  "seed": 20260806,
+  "rows": [
+   {
+    "features": [
+     "burstiness"
+    ],
+    "auc": 0.6924,
+    "auc_ci": {
+     "lo": 0.6493,
+     "hi": 0.7322,
+     "iterations": 2000
+    }
+   },
+   {
+    "features": [
+     "coefficient_of_variation"
+    ],
+    "auc": 0.6926,
+    "auc_ci": {
+     "lo": 0.6497,
+     "hi": 0.7328,
+     "iterations": 2000
+    }
+   },
+   {
+    "features": [
+     "hurst_exponent"
+    ],
+    "auc": 0.7853,
+    "auc_ci": {
+     "lo": 0.6705,
+     "hi": 0.8836,
+     "iterations": 2000
+    }
+   },
+   {
+    "features": [
+     "burstiness",
+     "hurst_exponent"
+    ],
+    "auc": 0.8413,
+    "auc_ci": {
+     "lo": 0.7623,
+     "hi": 0.9107,
+     "iterations": 2000
+    }
+   },
+   {
+    "features": [
+     "coefficient_of_variation",
+     "hurst_exponent"
+    ],
+    "auc": 0.855,
+    "auc_ci": {
+     "lo": 0.783,
+     "hi": 0.9186,
+     "iterations": 2000
+    }
+   },
+   {
+    "features": [
+     "burstiness",
+     "coefficient_of_variation",
+     "hurst_exponent"
+    ],
+    "auc": 0.8608,
+    "auc_ci": {
+     "lo": 0.7869,
+     "hi": 0.9254,
+     "iterations": 2000
+    }
+   }
+  ]
+ },
+ "_about": "PBQ1 agency classifier. Re-analysis of the frozen H2 snapshot: can a classifier over the separating features tell an LLM agent from scripted automation, where the deployed composite score cannot? Reports the timing-variance set separately from the structural set, which this deterministic scripted arm inflates.",
+ "_provenance": {
+  "source": "pbq1_h2_inputs.json",
+  "upstream": "data/pbq1_h2_inputs.json, pulled 2026-08-07 from production sessions",
+  "generated": "2026-08-24T18:37:52+00:00",
+  "note": "No database access and no new collection: a re-analysis of committed aggregate data. Standardisation is fit per training fold, and the permutation null retrains the whole cross-validation on shuffled labels rather than re-scoring a model fit on the true ones."
+ }
+}

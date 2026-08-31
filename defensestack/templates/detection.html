@@ -1,0 +1,545 @@
+{% extends "base.html" %}
+{% block title %}{{ t('AI Detection') }}{% endblock %}
+
+{% block breadcrumbs %}
+{% import "_ui.html" as ui with context %}
+{{ ui.crumb('fa-robot', 'AI Detection', [{'href': '/', 'label': 'Dashboard'}]) }}
+{% endblock %}
+
+{% block content %}
+<div class="page-shell-compact">
+{% import "_ui.html" as ui with context %}
+{% call ui.page_head('AI Detection', sub=t('Enriched collection and behavioral analysis of suspicious requests')) %}
+    <span class="last-updated" id="last-updated">{{ t('Just now') }}</span>
+{% endcall %}
+
+<div class="control-strip">
+  <button id="learning-toggle" class="refresh-pill detection-toggle"
+          data-learning-mode="{{ 'true' if learning_mode else 'false' }}">
+    {% if learning_mode %}
+    <span class="status-dot-label text-success">{{ t('Enriched collection') }}</span> <span class="badge badge-success">{{ t('on') }}</span>
+    {% else %}
+    <span class="status-dot-label text-danger">{{ t('Enriched collection') }}</span> <span class="badge">{{ t('off') }}</span>
+    {% endif %}
+  </button>
+</div>
+
+<div class="control-strip">
+  <button class="refresh-pill source-filter active" data-source="all">{{ t('All') }}</button>
+  <button class="refresh-pill source-filter" data-source="siem">{{ t('SIEM') }}</button>
+  <button class="refresh-pill source-filter" data-source="honeypot">{{ t('Honeypot') }}</button>
+  <button class="refresh-pill source-filter" data-source="client_fp" title="{{ t('Phase 2 client fingerprint anomalies') }}">{{ t('Client FP') }}</button>
+</div>
+
+{% if top_client_fp_traps %}
+<div class="data-card">
+  <div class="card-header"><h3><i class="fas fa-fingerprint"></i> {{ t('Phase 2 Client fingerprint anomalies') }}</h3></div>
+  <div class="card-pad stack-gap-sm">
+    <div class="field-help">
+      {{ t('Unique IPs flagged via fp.js:') }} <strong class="mono text-main">{{ client_fp_unique_ips }}</strong>
+      &middot; {{ t('Top') }} {{ top_client_fp_traps|length }} {{ t('trap types:') }}
+    </div>
+    <div class="inline-meta">
+      {% for tt in top_client_fp_traps %}
+      <span class="badge badge-outline">{{ tt.trap_type }} <strong class="text-main">{{ tt.count }}</strong></span>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+<div class="control-strip">
+  <button class="refresh-pill tag-filter active" data-tag="all">{{ t('All requests') }}</button>
+  <button class="refresh-pill tag-filter" data-tag="tagged">{{ t('My AITest requests') }}</button>
+</div>
+
+<div class="stats-grid">
+  {{ ui.tile('Captured requests', log_count, note='Total logs', id='stat-log-count') }}
+  {{ ui.tile('AITest requests', ai_detected_count, note='Detected by AI', id='stat-ai-count') }}
+  {{ ui.tile('Unique IPs', unique_ips, note='Distinct sources', id='stat-unique-ips') }}
+  {% call ui.tile('AI detection rate', note='Estimated precision', id='stat-detection-rate') %}{{ "%.1f"|format((ai_detected_count / log_count * 100) if log_count > 0 else 0) }}%{% endcall %}
+</div>
+
+<div class="detection-layout">
+
+  <!-- Left: Latest captured requests -->
+  <div class="data-card">
+    <div class="card-header">
+      <h3><i class="fas fa-list"></i> {{ t('Latest captured requests') }}</h3>
+      <span class="badge badge-info" id="badge-logs">{{ log_count }} {{ t('logs') }}</span>
+    </div>
+    <div class="table-wrap">
+      <table class="compact-table">
+        <thead>
+          <tr>
+            <th>{{ t('Timestamp') }}</th>
+            <th>{{ t('IP') }}</th>
+            <th>{{ t('Method') }}</th>
+            <th>{{ t('Path') }}</th>
+            <th>{{ t('UA') }}</th>
+            <th>{{ t('Tag') }}</th>
+            <th>{{ t('Duration (ms)') }}</th>
+          </tr>
+        </thead>
+        <tbody id="logs-body">
+          <!-- Filled by JS polling -->
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Right: Behavioral Analysis -->
+  <div class="data-card">
+    <div class="card-header">
+      <h3><i class="fas fa-brain"></i> {{ t('Behavioral Analysis') }}</h3>
+    </div>
+    <div class="card-pad stack-gap-md">
+      <div class="field-stack">
+        <div class="field-label">{{ t('Top paths') }}</div>
+        <div id="analyze-top-paths">
+          <div class="field-help">{{ t('Waiting for data…') }}</div>
+        </div>
+      </div>
+      <div class="field-stack">
+        <div class="field-label">{{ t('Requests/hour') }}</div>
+        <div id="analyze-req-hour">
+          <div class="field-help">{{ t('Waiting for data…') }}</div>
+        </div>
+      </div>
+      <div class="field-stack">
+        <div class="field-label">{{ t('Average duration') }}</div>
+        <div id="analyze-avg-duration">
+          <div class="field-help">{{ t('Waiting for data…') }}</div>
+        </div>
+      </div>
+      <div class="field-stack">
+        <div class="field-label">{{ t('Top recon patterns') }}</div>
+        <div id="analyze-recon">
+          <div class="field-help">{{ t('Waiting for data…') }}</div>
+        </div>
+      </div>
+      <div class="field-stack">
+        <div class="field-label">{{ t('Traffic by source') }}</div>
+        <div id="analyze-by-source">
+          <div class="field-help">{{ t('Waiting for data…') }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Behavioral insights -->
+<div class="data-card">
+  <div class="card-header">
+    <h3><i class="fas fa-lightbulb"></i> {{ t('Behavioral insights') }}</h3>
+    <span class="last-updated" id="insights-updated">--</span>
+  </div>
+  <div id="insights-content" class="card-pad stack-gap-md">
+    <div class="loading-cell">{{ t('Waiting for data…') }}</div>
+  </div>
+</div>
+
+<!-- IP Detail Modal -->
+<div id="ip-modal" class="modal-scrim" role="dialog" aria-modal="true" aria-labelledby="ip-modal-heading" style="display: none;">
+  <div class="modal-panel">
+    <div class="modal-head">
+      <h3 id="ip-modal-heading"><i class="fas fa-network-wired"></i> {{ t('IP details:') }} <span id="ip-modal-title"></span></h3>
+      <button type="button" class="modal-close" onclick="document.getElementById('ip-modal').style.display='none'" aria-label="{{ t('Close') }}"><i class="fas fa-times"></i></button>
+    </div>
+    <div id="ip-modal-content" class="stack-gap-md">
+      <div class="center-empty">{{ t('Loading…') }}</div>
+    </div>
+  </div>
+</div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  var lastUpdated = document.getElementById('last-updated');
+  var toggleBtn = document.getElementById('learning-toggle');
+  var analyzeLoaded = false, insightsLoaded = false, logsLoaded = false;
+
+  /* Modal accessibility: close on Escape and on a backdrop click, so the
+     dialog is not a keyboard trap with only a mouse-reachable close control. */
+  function closeIpModal() {
+    var modal = document.getElementById('ip-modal');
+    if (modal) modal.style.display = 'none';
+  }
+  document.addEventListener('keydown', function(ev) {
+    if (ev.key === 'Escape') {
+      var modal = document.getElementById('ip-modal');
+      if (modal && modal.style.display !== 'none') closeIpModal();
+    }
+  });
+  var ipModalEl = document.getElementById('ip-modal');
+  if (ipModalEl) ipModalEl.addEventListener('click', function(ev) {
+    if (ev.target === ipModalEl) closeIpModal();
+  });
+
+  function check403(r) {
+    if (r.status === 403) { window.location.href = '/login'; throw new Error('403'); }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }
+
+  function updateStats(data) {
+    var el;
+    el = document.getElementById('stat-log-count'); if (el) el.textContent = data.log_count || 0;
+    el = document.getElementById('stat-ai-count'); if (el) el.textContent = data.ai_detected_count || 0;
+    el = document.getElementById('stat-unique-ips'); if (el) el.textContent = data.unique_ips || 0;
+    var rate = 0;
+    if (data.log_count > 0) rate = (data.ai_detected_count / data.log_count * 100);
+    el = document.getElementById('stat-detection-rate'); if (el) el.textContent = rate.toFixed(1) + '%';
+    el = document.getElementById('badge-logs'); if (el) el.textContent = (data.log_count || 0) + ' logs';
+
+    if (toggleBtn) {
+      var isActive = data.learning_mode;
+      toggleBtn.setAttribute('data-learning-mode', isActive ? 'true' : 'false');
+      if (isActive) {
+        toggleBtn.innerHTML = '<span class="status-dot-label text-success">' + window.t('Enriched collection') + '</span> <span class="badge badge-success">' + window.t('on') + '</span>';
+      } else {
+        toggleBtn.innerHTML = '<span class="status-dot-label">' + window.t('Enriched collection') + '</span> <span class="badge">' + window.t('off') + '</span>';
+      }
+    }
+
+    if (lastUpdated) {
+      var d = new Date();
+      lastUpdated.textContent = d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+      lastUpdated.classList.remove('stale');
+    }
+  }
+
+  function updateLogs(data) {
+    var tbody = document.getElementById('logs-body');
+    if (!tbody || !data.logs) return;
+    logsLoaded = true;
+    if (data.logs.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" class="loading-cell">No captured requests in this window yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = data.logs.map(function(log) {
+      var ua = log.user_agent || '';
+      if (ua.length > 40) ua = ua.substring(0, 40) + '…';
+      var aiBadge = log.ai_tag
+        ? '<span class="badge badge-info" title="Tag: ' + window.escapeHtml(log.ai_tag) + '">' + window.escapeHtml(log.ai_tag) + '</span>'
+        : '<span class="badge badge-outline">' + window.NULL_GLYPH + '</span>';
+      var sourceBadge = log.source === 'honeypot'
+        ? '<span class="badge badge-warning">Honeypot</span>'
+        : '<span class="badge badge-info">SIEM</span>';
+      return '<tr>'
+        + '<td class="text-dim">' + window.escapeHtml(log.timestamp || '') + '</td>'
+        + '<td><button type="button" class="btn-link js-ip-detail" data-ip="' + window.escapeHtml(log.src_ip || '') + '">' + window.escapeHtml(log.src_ip || '') + '</button></td>'
+        + '<td>' + sourceBadge + ' <span class="badge badge-info">' + window.escapeHtml(log.method || '') + '</span></td>'
+        + '<td class="truncate-cell" title="' + window.escapeHtml(log.path || '') + '">' + window.escapeHtml(log.path || '') + '</td>'
+        + '<td class="truncate-cell text-dim" title="' + window.escapeHtml(log.user_agent || '') + '">' + window.escapeHtml(ua) + '</td>'
+        + '<td>' + aiBadge + '</td>'
+        + '<td style="text-align: right;">' + (log.duration_ms || 0) + '</td>'
+        + '</tr>';
+    }).join('');
+  }
+
+  function updateAnalyze(data) {
+    var el;
+    analyzeLoaded = true;
+    el = document.getElementById('analyze-top-paths');
+    if (el && data.top_paths) {
+      el.innerHTML = data.top_paths.length
+        ? data.top_paths.map(function(p) {
+            return '<div class="row-split">'
+              + '<span class="truncate-cell" title="' + window.escapeHtml(p.path || '') + '">' + window.escapeHtml(p.path || '') + '</span>'
+              + '<span class="mono text-dim">' + (p.count || 0) + '</span>'
+              + '</div>';
+          }).join('')
+        : '<div class="field-help">No paths in the last 24h.</div>';
+    }
+    el = document.getElementById('analyze-req-hour');
+    if (el && data.hourly_counts) {
+      el.innerHTML = data.hourly_counts.length
+        ? data.hourly_counts.map(function(h) {
+            return '<div class="row-split">'
+              + '<span>' + (h.hour || '') + '</span>'
+              + '<span class="mono text-dim">' + (h.count || 0) + '</span>'
+              + '</div>';
+          }).join('')
+        : '<div class="field-help">No traffic in the last 24h.</div>';
+    }
+    el = document.getElementById('analyze-avg-duration');
+    if (el) {
+      var avg = data.avg_duration_ms;
+      if (avg !== undefined && avg !== null) {
+        el.innerHTML = '<div class="mono text-main"><strong>' + Number(avg).toFixed(2) + '</strong> <span class="text-11 text-dim">ms</span></div>';
+      }
+    }
+    el = document.getElementById('analyze-recon');
+    if (el && data.top_recon_patterns) {
+      el.innerHTML = data.top_recon_patterns.length
+        ? data.top_recon_patterns.map(function(p) {
+            return '<div class="row-split">'
+              + '<span class="truncate-cell" title="' + window.escapeHtml(p.pattern || '') + '">' + window.escapeHtml(p.pattern || '') + '</span>'
+              + '<span class="mono text-dim">' + (p.count || 0) + '</span></div>';
+          }).join('')
+        : '<div class="field-help">No recon pattern in the last 24h.</div>';
+    }
+    el = document.getElementById('analyze-by-source');
+    if (el && data.by_source) {
+      var srcKeys = Object.keys(data.by_source);
+      el.innerHTML = srcKeys.length
+        ? srcKeys.map(function(k) {
+            return '<div class="row-split"><span>' + window.escapeHtml(k) + '</span>'
+              + '<span class="mono text-dim">' + (data.by_source[k] || 0) + '</span></div>';
+          }).join('')
+        : '<div class="field-help">No traffic in the last 24h.</div>';
+    }
+  }
+
+  function fetchState() {
+    fetch('/api/detection/state')
+      .then(check403)
+      .then(function(data) { updateStats(data); })
+      .catch(function(e) { console.warn('State refresh failed', e); if (lastUpdated) lastUpdated.classList.add('stale'); });
+  }
+
+  var currentSource = 'all';
+  var currentTagFilter = 'all';
+
+  function fetchLogs() {
+    var url = '/api/detection/logs?limit=30';
+    if (currentSource !== 'all') url += '&source=' + encodeURIComponent(currentSource);
+    if (currentTagFilter === 'tagged') url += '&tagged=true';
+    fetch(url)
+      .then(check403)
+      .then(function(data) { updateLogs(data); })
+      .catch(function(e) {
+        console.warn('Logs refresh failed', e);
+        if (e && e.message === '403') return;
+        var tbody = document.getElementById('logs-body');
+        if (tbody && !logsLoaded) tbody.innerHTML = '<tr><td colspan="7" class="loading-cell text-danger">' + window.t('Failed to load logs. Retrying…') + '</td></tr>';
+      });
+  }
+
+  function fetchAnalyze() {
+    fetch('/api/detection/analyze')
+      .then(check403)
+      .then(function(data) { updateAnalyze(data); })
+      .catch(function(e) {
+        console.warn('Analyze refresh failed', e);
+        if (e && e.message === '403') return;
+        if (!analyzeLoaded) {
+          ['analyze-top-paths','analyze-req-hour','analyze-avg-duration','analyze-recon','analyze-by-source'].forEach(function(id){
+            var el = document.getElementById(id);
+            if (el) el.innerHTML = '<div class="field-help text-danger">' + window.t('Refresh failed. Retrying…') + '</div>';
+          });
+        }
+        if (lastUpdated) lastUpdated.classList.add('stale');
+      });
+  }
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', function() {
+      var current = toggleBtn.getAttribute('data-learning-mode') === 'true';
+      fetch('/api/detection/state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ learning_mode: !current })
+      })
+      .then(check403)
+      .then(function(data) {
+        updateStats(data);
+        window.showToast('Learning mode ' + (data.learning_mode ? 'enabled' : 'disabled'), 'success');
+      })
+      .catch(function(e) {
+        if (e.message !== '403') window.showToast('Failed to toggle state', 'error');
+      });
+    });
+  }
+
+  document.querySelectorAll('.source-filter').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.source-filter').forEach(function(b) {
+        b.classList.remove('active');
+        b.style.opacity = '0.7';
+      });
+      btn.classList.add('active');
+      btn.style.opacity = '1';
+      currentSource = btn.getAttribute('data-source');
+      fetchLogs();
+    });
+  });
+
+  document.querySelectorAll('.tag-filter').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.tag-filter').forEach(function(b) {
+        b.classList.remove('active');
+        b.style.opacity = '0.7';
+      });
+      btn.classList.add('active');
+      btn.style.opacity = '1';
+      currentTagFilter = btn.getAttribute('data-tag');
+      fetchLogs();
+    });
+  });
+
+  function fetchInsights() {
+    fetch('/api/detection/insights')
+      .then(check403)
+      .then(function(data) {
+        var container = document.getElementById('insights-content');
+        var updated = document.getElementById('insights-updated');
+        if (!container) return;
+        if (updated) {
+          var d = new Date();
+          updated.textContent = d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+        }
+        /* Truthy empty arrays and objects used to defeat the empty guard, so
+           the last card of the page rendered as an empty framed box. Every
+           section keys off lengths and the fallback is a canonical empty state. */
+        var hasTagged = !!(data.tagged_sessions && Object.keys(data.tagged_sessions).length > 0);
+        var hasBaseline = !!(data.baseline_sessions && Object.keys(data.baseline_sessions).length > 0);
+        var findings = data.findings || [];
+        var insightPaths = data.top_paths || [];
+        var html = '';
+        if (hasTagged || hasBaseline) {
+          html += '<div>';
+          html += '<div class="section-label">Tagged vs Baseline comparison</div>';
+          html += '<div class="text-11" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">';
+          html += '<div class="text-dim">Metric</div>';
+          html += '<div class="text-dim">Tagged</div>';
+          html += '<div class="text-dim">Baseline</div>';
+          var metrics = ['total_requests', 'avg_duration_ms'];
+          metrics.forEach(function(m) {
+            var t = data.tagged_sessions && data.tagged_sessions[m] !== undefined ? data.tagged_sessions[m] : window.NULL_GLYPH;
+            var b = data.baseline_sessions && data.baseline_sessions[m] !== undefined ? data.baseline_sessions[m] : window.NULL_GLYPH;
+            html += '<div style="padding: 6px 0; border-bottom: 1px solid var(--border-subtle);">' + m + '</div>';
+            html += '<div class="mono" style="padding: 6px 0; border-bottom: 1px solid var(--border-subtle);">' + t + '</div>';
+            html += '<div class="mono" style="padding: 6px 0; border-bottom: 1px solid var(--border-subtle);">' + b + '</div>';
+          });
+          html += '</div></div>';
+        }
+        if (findings.length > 0) {
+          html += '<div class="stack-gap-sm">';
+          html += '<div class="section-label">Findings (' + findings.length + ')</div>';
+          findings.forEach(function(f) {
+            var conf = Math.round((f.confidence || 0) * 100);
+            html += '<div class="field-stack">';
+            html += '<div class="row-split">';
+            html += '<strong>' + window.escapeHtml(f.metric || 'Insight') + '</strong>';
+            html += '<span class="mono text-dim text-11">' + conf + '%</span>';
+            html += '</div>';
+            html += '<div class="bar-track score-sm"><div class="bar-fill" style="width: ' + conf + '%"></div></div>';
+            html += '<div class="text-11">' + window.escapeHtml(f.finding || '') + '</div>';
+            if (f.suggestion) {
+              html += '<div class="cell-note"><strong>Suggestion:</strong> ' + window.escapeHtml(f.suggestion) + '</div>';
+            }
+            html += '</div>';
+          });
+          html += '<button class="btn btn-sm js-apply-suggestions" type="button">' + window.t('Apply suggestions') + '</button>';
+          html += '</div>';
+        }
+        if (insightPaths.length > 0) {
+          html += '<div>';
+          html += '<div class="section-label">Top paths (insights)</div>';
+          insightPaths.forEach(function(p) {
+            html += '<div class="row-split">';
+            html += '<span class="truncate-cell" title="' + window.escapeHtml(p.path || '') + '">' + window.escapeHtml(p.path || '') + '</span>';
+            html += '<span class="mono text-dim">' + (p.count || 0) + '</span>';
+            html += '</div>';
+          });
+          html += '</div>';
+        }
+        if (!html) {
+          html = '<div class="empty-state">Tag a few requests to build behavioral insights.</div>';
+        }
+        container.innerHTML = html;
+        insightsLoaded = true;
+      })
+      .catch(function(e) {
+        console.warn('Insights refresh failed', e);
+        if (e && e.message === '403') return;
+        var container = document.getElementById('insights-content');
+        if (container && !insightsLoaded) container.innerHTML = '<div class="empty-state is-failed">Failed to load insights.</div>';
+      });
+  }
+
+  /* This button used to raise a success toast and call nothing, while
+     POST /api/detection/apply-suggestions existed and worked. It moves the
+     active detection threshold, so it now asks first and reports what actually
+     changed instead of asserting that something did. Delegated, because the
+     insights panel is re-rendered on every refresh. */
+  document.addEventListener('click', function(ev) {
+    var btn = ev.target.closest && ev.target.closest('.js-apply-suggestions');
+    if (!btn) return;
+    if (!window.confirm(window.t('Apply the suggested threshold adjustment? This changes the active AI detection threshold.'))) return;
+    btn.disabled = true;
+    var label = btn.textContent;
+    btn.textContent = window.t('Applying…');
+    fetch('/api/detection/apply-suggestions', { method: 'POST' })
+      .then(check403)
+      .then(function(data) {
+        if (!data.applied) {
+          window.showToast(window.t('No high-confidence finding to apply.'), 'info');
+          return;
+        }
+        window.showToast(
+          window.t('Threshold') + ' ' + data.previous_threshold + ' → ' + data.new_threshold +
+          ' (' + data.findings_applied + ' ' + window.t('findings') + ')', 'success');
+        fetchInsights();
+      })
+      .catch(function(e) {
+        window.showToast(window.t('Could not apply suggestions.'), 'danger');
+        console.warn('apply-suggestions failed', e);
+      })
+      .finally(function() { btn.disabled = false; btn.textContent = label; });
+  });
+
+  window.showIpDetail = function(ip) {
+    var modal = document.getElementById('ip-modal');
+    var title = document.getElementById('ip-modal-title');
+    var content = document.getElementById('ip-modal-content');
+    modal.style.display = 'flex';
+    title.textContent = ip;
+    content.innerHTML = '<div class="center-empty">Loading…</div>';
+    fetch('/api/detection/ip/' + encodeURIComponent(ip))
+      .then(check403)
+      .then(function(data) {
+        var html = '<div class="stats-grid">';
+        html += '<div class="stat-card"><span class="stat-label">Score Correlation</span><span class="stat-value ' + (data.correlation_score >= 60 ? 'text-danger' : data.correlation_score >= 30 ? 'text-warning' : 'text-success') + '">' + data.correlation_score + '</span></div>';
+        html += '<div class="stat-card"><span class="stat-label">Sources</span><span class="stat-value">' + (data.sources ? data.sources.map(window.escapeHtml).join(', ') : window.NULL_GLYPH) + '</span></div>';
+        html += '<div class="stat-card"><span class="stat-label">AI requests</span><span class="stat-value">' + data.ai_requests + '</span></div>';
+        html += '<div class="stat-card"><span class="stat-label">Total</span><span class="stat-value">' + data.total_requests + '</span></div>';
+        html += '</div>';
+        if (data.source_breakdown) {
+          html += '<div><div class="section-label">By source</div>';
+          for (var s in data.source_breakdown) {
+            html += '<div class="row-split"><span>' + window.escapeHtml(s) + '</span><span>' + Number(data.source_breakdown[s] || 0) + '</span></div>';
+          }
+          html += '</div>';
+        }
+        content.innerHTML = html;
+      })
+      .catch(function(e) {
+        content.innerHTML = '<div class="empty-state is-failed">Failed to load</div>';
+      });
+  };
+
+  document.addEventListener('click', function(event) {
+    var trigger = event.target.closest('.js-ip-detail');
+    if (trigger) window.showIpDetail(trigger.dataset.ip || '');
+  });
+
+  fetchState();
+  fetchLogs();
+  fetchAnalyze();
+  fetchInsights();
+
+  setInterval(function() {
+    fetchState();
+    fetchLogs();
+    fetchAnalyze();
+  }, 5000);
+  setInterval(fetchInsights, 30000);
+})();
+</script>
+{% endblock %}

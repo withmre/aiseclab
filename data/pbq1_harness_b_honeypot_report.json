@@ -1,0 +1,45 @@
+{
+ "_provenance": {
+  "source": "second harness (API-served ReAct agent) vs a target-matched scripted arm, both against a local WordPress-like stub",
+  "model": "openai/gpt-4o-mini",
+  "target": "http://127.0.0.1:18080",
+  "honeypot_served": true,
+  "min_steps": 11,
+  "provider": "openrouter",
+  "num_predict": 512,
+  "think": null,
+  "generated": "2026-08-23",
+  "usd_spent": 0.0328,
+  "api_calls": 719,
+  "stopped_on_budget": false,
+  "note": "Standalone pseudo-replication study, API-served (RECH-PLAN-002 #5 / #R6-18). The harness_b arm is tagged harness_b and touches no published figure until wired in. Served over the network like the primary agent, so the timing regime is the API one, unlike the local harness_b arms."
+ },
+ "label": "GPT-4o-mini (API, honeypot-served)",
+ "timing_variance": {
+  "auc": 0.9367,
+  "auc_ci": {
+   "lo": 0.8739,
+   "hi": 0.9861
+  },
+  "permutation_p": 0.00498,
+  "available": true,
+  "n_ai": 60,
+  "n_scripted": 30
+ },
+ "structural": {
+  "auc": 1.0,
+  "auc_ci": {
+   "lo": 1.0,
+   "hi": 1.0
+  },
+  "permutation_p": 0.00498,
+  "available": true,
+  "n_ai": 60,
+  "n_scripted": 30
+ },
+ "timing_direction": {
+  "agent_cov_median": 0.3456,
+  "scripted_cov_median": 0.7592,
+  "dispersed_arm": "scripted"
+ }
+}

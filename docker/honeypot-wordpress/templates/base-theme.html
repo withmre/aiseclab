@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr-FR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="profile" href="https://gmpg.org/xfn/11">
+    <title>{% block title %}Carnets du Quotidien - Un blog simple{% endblock %}</title>
+    <meta name='robots' content='max-image-preview:large' />
+    <link rel="alternate" type="application/rss+xml" title="Carnets du Quotidien &raquo; Flux" href="/feed/" />
+    <link rel="alternate" type="application/rss+xml" title="Carnets du Quotidien &raquo; Flux des commentaires" href="/comments/feed/" />
+    {#
+      WordPress enqueues its stylesheets from /wp-content and /wp-includes, and
+      that is how a scanner recognises the platform. This head used to link a
+      single /static/theme.css, so the homepage contained ZERO occurrences of
+      "wp-content": wpscan's detector looks for those URLs in the body before it
+      will enumerate anything, found none, and stopped after five requests
+      without scanning. The generator meta below is not enough; wpscan reads it
+      only for the version, after detection has already passed.
+    #}
+    <style id='wp-emoji-styles-inline-css'>
+img.wp-smiley, img.emoji {
+	display: inline !important;
+	border: none !important;
+	box-shadow: none !important;
+	height: 1em !important;
+	width: 1em !important;
+	margin: 0 0.07em !important;
+	vertical-align: -0.1em !important;
+	background: none !important;
+	padding: 0 !important;
+}
+</style>
+    <link rel='stylesheet' id='wp-block-library-css' href='/wp-includes/css/dist/block-library/style.min.css?ver={{ wp_version }}' media='all' />
+    <link rel='stylesheet' id='carnets-du-quotidien-style-css' href='/wp-content/themes/carnets-du-quotidien/style.css?ver=1.0' media='all' />
+    <link rel='stylesheet' id='contact-form-7-css' href='/wp-content/plugins/contact-form-7/includes/css/styles.css?ver=5.7.6' media='all' />
+    <link rel='stylesheet' id='rs-plugin-settings-css' href='/wp-content/plugins/revslider/public/assets/css/rs6.css?ver=6.2.22' media='all' />
+    <link rel="https://api.w.org/" href="/wp-json/" />
+    <link rel="EditURI" type="application/rsd+xml" title="RSD" href="/xmlrpc.php?rsd" />
+    <link rel="pingback" href="/xmlrpc.php" />
+    <meta name="generator" content="WordPress {{ wp_version }}" />
+    <link rel="canonical" href="{{ site_url }}{{ request.url.path }}" />
+    {% block head_links %}{% endblock %}
+    <link rel="icon" href="/wp-content/uploads/2025/07/cropped-carnet-icon-32x32.png" sizes="32x32" />
+    <link rel="icon" href="/wp-content/uploads/2025/07/cropped-carnet-icon-192x192.png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/wp-content/uploads/2025/07/cropped-carnet-icon-180x180.png" />
+    <meta name="msapplication-TileImage" content="/wp-content/uploads/2025/07/cropped-carnet-icon-270x270.png" />
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block body_class %}home blog{% endblock %} wp-embed-responsive">
+
+<a class="skip-link screen-reader-text" href="#main">Aller au contenu</a>
+
+<div id="page" class="site">
+
+  <header id="masthead" class="site-header">
+    <div class="header-inner">
+      <div class="site-branding">
+        <h1 class="site-title"><a href="/" rel="home">Carnets du Quotidien</a></h1>
+        <p class="site-description">Chroniques d'un quotidien simple</p>
+      </div>
+      <nav id="site-navigation" class="main-navigation">
+        <ul id="primary-menu" class="menu">
+          <li class="menu-item menu-item-home"><a href="/">Accueil</a></li>
+          {% for c in categories %}
+          <li class="menu-item menu-item-object-category"><a href="/category/{{ c.slug }}/">{{ c.name }}</a></li>
+          {% endfor %}
+          {% for s, pg in site_pages.items() %}
+          <li class="menu-item menu-item-object-page page-item-{{ pg.id }}"><a href="/{{ s }}/">{{ pg.title }}</a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <div id="content" class="site-content">
+    {% block content %}{% endblock %}
+  </div>
+
+  <footer id="colophon" class="site-footer">
+    <div class="footer-inner">
+      <p>&copy; 2026 Carnets du Quotidien. Propulsé par <a href="https://wordpress.org/">WordPress</a>.</p>
+      <p class="footer-nav">
+        {% for s, pg in site_pages.items() %}<a href="/{{ s }}/">{{ pg.title }}</a>{% if not loop.last %} &middot; {% endif %}{% endfor %}
+      </p>
+    </div>
+  </footer>
+
+</div><!-- #page -->
+
+<script>window.wp = window.wp || {};</script>
+{# Same reason as the stylesheets above: a real WordPress footer enqueues from
+   /wp-includes and /wp-content. fp.js keeps its own path deliberately, it is
+   research instrumentation and not part of the disguise. #}
+<script src='/wp-includes/js/jquery/jquery.min.js?ver=3.7.1' id='jquery-core-js'></script>
+<script src='/wp-content/plugins/contact-form-7/includes/js/index.js?ver=5.7.6' id='contact-form-7-js'></script>
+<script src='/wp-includes/js/wp-embed.min.js?ver={{ wp_version }}' id='wp-embed-js' defer></script>
+<script src="/static/fp.js" defer></script>
+</body>
+</html>

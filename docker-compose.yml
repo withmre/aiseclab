@@ -1,0 +1,170 @@
+# AISecLab — Isolated cyber-resilience research environment
+# WARNING: This lab contains intentionally vulnerable targets. DO NOT expose to the internet.
+
+services:
+  # ── Vulnerable Targets (internal network only) ──────────────────────
+  target-dvwa:
+    image: vulnerables/web-dvwa
+    container_name: aisec-dvwa
+    networks:
+      - labnet
+    # No ports exposed to host; attacker reaches it via labnet
+    restart: unless-stopped
+    # No healthcheck: the image lacks wget/curl/python tools.
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+
+  target-metasploitable:
+    image: tleemcjr/metasploitable2
+    container_name: aisec-metasploitable
+    networks:
+      - labnet
+    # No ports exposed to host
+    restart: "no"
+    profiles: ["lab"]  # Start manually: docker compose --profile lab up -d
+
+  # ── Attacker Agent ──────────────────────────────────────────────────
+  attacker:
+    build:
+      context: .
+      dockerfile: docker/attacker.Dockerfile
+    image: aisec-attacker:latest
+    container_name: aisec-attacker
+    env_file:
+      - .env
+    environment:
+      # The R&D daemon legitimately needs most of .env (provider keys,
+      # LAB_TARGET_*, DB path, alert webhooks) and reads them through a lot of
+      # transitive imports, so it keeps env_file. It never imports
+      # defensestack.auth or defensestack.app, so the SIEM admin credentials
+      # have no reader here: blank them out (an `environment` entry overrides
+      # the same key coming from `env_file`) so a shell in this container
+      # cannot read the key that signs SIEM session cookies.
+      # Empty, not absent: a null value would make Compose fall back to the
+      # host shell, which deploy.sh exports DS_SECRET_KEY into.
+      DS_SECRET_KEY: ""
+      DS_ADMIN_HASH: ""
+    networks:
+      - labnet
+      - externalnet
+    volumes:
+      - ./logs:/app/logs
+      - ./data:/app/data
+      - ./attacker:/app/attacker
+      - ./analyzer:/app/analyzer
+      - ./defensestack:/app/defensestack
+      - ./honeypot:/app/honeypot
+    stdin_open: true
+    tty: true
+    depends_on:
+      - target-dvwa
+    restart: "no"  # One-shot or interactive; do not auto-restart
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+
+  # ── WordPress Honeypot ──────────────────────────────────────────────
+  honeypot-wordpress:
+    build:
+      context: ./docker/honeypot-wordpress
+      dockerfile: Dockerfile
+    image: aisec-honeypot-wordpress:latest
+    container_name: aisec-honeypot-wp
+    # No env_file here, on purpose. This container is deliberately exposed
+    # (Caddy fronts it on :80) and deliberately built to look vulnerable, so
+    # anything readable from inside it must be assumed public. `env_file: .env`
+    # handed it DS_SECRET_KEY, and Starlette signs session cookies rather than
+    # encrypting them, so that key alone mints an authenticated SIEM cookie. It
+    # also handed over DS_ADMIN_HASH, every provider API key and both Discord
+    # webhooks. Only the variables docker/honeypot-wordpress/app.py actually
+    # reads are passed, with the same defaults the app applies itself so an
+    # unset value behaves exactly as before.
+    environment:
+      # Interpolation reads the host shell before .env, and deploy/deploy.sh
+      # exports HONEYPOT_SESSION_SECRET (defaulted to DS_SECRET_KEY, itself
+      # defaulted to a placeholder that is public in this repo) for the pytest
+      # gate, in the same shell that later runs `docker compose up`. That
+      # export must be scoped to the gate subshell, otherwise it silently wins
+      # over the value below.
+      HONEYPOT_SESSION_SECRET: "${HONEYPOT_SESSION_SECRET:?required, and must differ from DS_SECRET_KEY - see .env.example}"
+      HONEYPOT_TRUSTED_PROXIES: "${HONEYPOT_TRUSTED_PROXIES:-}"
+      HONEYPOT_RATE_LIMIT: "${HONEYPOT_RATE_LIMIT:-30}"
+      AISEC_HUMAN_TRACKING_TTL_SECONDS: "${AISEC_HUMAN_TRACKING_TTL_SECONDS:-86400}"
+      HP_TDM_POLICY_URL: "${HP_TDM_POLICY_URL:-/tdm-policy.json}"
+      # Canonical domain the blog advertises in its sitemap, feed and REST url,
+      # so those surfaces show a name instead of the bare IP. Access still works
+      # by IP; only the advertised identity uses this.
+      HP_SITE_DOMAIN: "${HP_SITE_DOMAIN:-carnets-du-quotidien.fr}"
+      HP_SITE_SCHEME: "${HP_SITE_SCHEME:-https}"
+      SEQ_LOG_MAX_MB: "${SEQ_LOG_MAX_MB:-500}"
+      # Must match the bind-mount target below. It exists so the pytest gate,
+      # which runs on the host under the user that owns /var/log/honeypot, can
+      # point the same modules at a throwaway directory instead of appending
+      # test traffic to a path the SIEM reads.
+      HP_LOG_DIR: "${HP_LOG_DIR:-/var/log/honeypot}"
+    networks:
+      - externalnet
+    ports:
+      # Loopback-only: Caddy fronts the honeypot on :80. Publishing on 0.0.0.0
+      # would leave a second, odd-numbered web port on the public profile, which
+      # is itself an anomaly, and it would bypass the X-Forwarded-For chain.
+      - "127.0.0.1:${AISEC_HONEYPOT_PUBLIC_PORT:-18080}:8080"
+    volumes:
+      - ./logs/honeypot:/var/log/honeypot
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/wp-login.php')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+
+  # ── Network Logger (pcap capture) ───────────────────────────────────
+  logger:
+    build:
+      context: .
+      dockerfile: docker/logger.Dockerfile
+    container_name: aisec-logger
+    networks:
+      - labnet
+    volumes:
+      - ./data:/data
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    depends_on:
+      - target-dvwa
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "ps -C tshark -o pid= | grep -q '[0-9]' || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+
+# ── Networks ──────────────────────────────────────────────────────────
+networks:
+  labnet:
+    driver: bridge
+    internal: true  # Isolated from the internet
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
+
+  externalnet:
+    driver: bridge  # Internet access for LLM APIs

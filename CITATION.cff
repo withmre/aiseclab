@@ -1,0 +1,62 @@
+# Citation File Format 1.2.0. https://citation-file-format.github.io
+#
+# GitHub reads this file to offer "Cite this repository". This repository is the
+# first-party source code, licensed MIT (see LICENSE). The work to cite is the
+# white paper, published on Zenodo under CC BY 4.0: it is `preferred-citation`.
+cff-version: 1.2.0
+message: >-
+  If you use this software or refer to this work, please cite the white paper
+  under `preferred-citation`. This is the first edition; measurements were
+  frozen 24 August 2026, and a later edition may move a figure.
+title: "AISecLab"
+abstract: >-
+  A research laboratory that measures whether a behavioural score can tell an
+  LLM-driven offensive agent from the other attack traffic a host receives. It
+  runs a red-team agent against a honeypot, scores every session, and drives an
+  autonomous SOC agent. The white paper reports the method and the negative
+  result; this repository is the first-party source code.
+type: software
+repository-code: "https://github.com/withmre/aiseclab"
+authors:
+  - family-names: Altintac
+    given-names: Emre
+    email: emre.altintac@cyberv.fr
+    orcid: "https://orcid.org/0009-0009-1575-700X"
+contact:
+  - family-names: Altintac
+    given-names: Emre
+    email: emre.altintac@cyberv.fr
+version: "1.0.0"
+date-released: 2026-09-01
+license: MIT
+keywords:
+  - LLM agent
+  - offensive security
+  - behavioural detection
+  - honeypot
+  - provenance
+  - agency
+  - evaluation methodology
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.22148922
+    description: The published white-paper series (first edition) on Zenodo
+preferred-citation:
+  type: report
+  title: "Behavioural Detection of LLM-Driven Offensive Agents"
+  authors:
+    - family-names: Altintac
+      given-names: Emre
+      email: emre.altintac@cyberv.fr
+      orcid: "https://orcid.org/0009-0009-1575-700X"
+  year: 2026
+  month: 8
+  institution:
+    name: AISecLab
+  doi: 10.5281/zenodo.22148922
+  license: CC-BY-4.0
+  abstract: >-
+    The deployed behavioural score separates the agent from commodity attack
+    traffic and does not separate it from a scripted twin doing the same job.
+    Detection of the traffic is met; detection of agency is not established by
+    that separation.

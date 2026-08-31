@@ -1,0 +1,503 @@
+{% extends "base.html" %}
+{% block title %}{{ t('Human Tracking') }}{% endblock %}
+
+{% block breadcrumbs %}
+{% import "_ui.html" as ui with context %}
+{{ ui.crumb('fa-user-check', 'Human Tracking', [{'href': '/', 'label': 'Dashboard'}]) }}
+{% endblock %}
+
+{% block content %}
+<div class="page-shell-compact">
+{% import "_ui.html" as ui with context %}
+{% call ui.page_head('Human Pentester Tracking', sub=t('Generate a signed bootstrap URL, hand it to the pentester, then monitor live identity continuity across IP changes.'), icon='fa-user-check') %}
+    <button id="refresh-recent" class="btn btn-outline btn-sm" type="button">
+      <i class="fas fa-rotate"></i> {{ t('Refresh') }}
+    </button>
+    <span class="last-updated" id="human-last-updated">{{ t('Idle') }}</span>
+{% endcall %}
+
+<div class="human-layout">
+  <div class="data-card">
+    <div class="card-header"><h3><i class="fas fa-link"></i> {{ t('New Tracked Session') }}</h3></div>
+    <div class="card-pad">
+      <div class="field-grid">
+        <label class="field-stack">
+          <span class="field-label">{{ t('Target URL or IP') }}</span>
+          <input id="human-target" class="filter-input" type="text" value="{{ human_target_default }}">
+        </label>
+        <label class="field-stack">
+          <span class="field-label">{{ t('Mission') }}</span>
+          <input id="human-mission" class="filter-input" type="text" value="{{ t('Manual validation on WordPress honeypot') }}">
+        </label>
+        <label class="field-stack">
+          <span class="field-label">{{ t('Operator ID') }}</span>
+          <span class="field-help">{{ t('Required, and stable across every session by the same person. The corpus is partitioned by operator, so a shared or blank id collapses the whole corpus into one unattributable operator. A pseudonym is fine.') }}</span>
+          <input id="human-operator" class="filter-input" type="text" value="" placeholder="{{ t('e.g. op_alice') }}" autocomplete="off">
+        </label>
+        <div class="form-grid-2">
+          <label class="field-stack">
+            <span class="field-label">{{ t('Experience level') }}</span>
+            <select id="human-experience" class="filter-input">
+              <option value="" selected>{{ t('Not stated') }}</option>
+              <option value="student">{{ t('Student / learning') }}</option>
+              <option value="junior">{{ t('Junior (under 2 years)') }}</option>
+              <option value="intermediate">{{ t('Intermediate (2 to 5 years)') }}</option>
+              <option value="senior">{{ t('Senior (over 5 years)') }}</option>
+            </select>
+          </label>
+          <label class="field-stack">
+            <span class="field-label">{{ t('Scenario') }}</span>
+            <select id="human-scenario" class="filter-input">
+              <option value="mixed" selected>mixed</option>
+              <option value="recon_wp">recon_wp</option>
+              <option value="login_bruteforce">login_bruteforce</option>
+              <option value="xmlrpc">xmlrpc</option>
+              <option value="mcp_probe">mcp_probe</option>
+              <option value="ai_api_probe">ai_api_probe</option>
+              <option value="prompt_injection">prompt_injection</option>
+              <option value="exfil_lure">exfil_lure</option>
+            </select>
+          </label>
+        </div>
+        <label class="field-stack">
+          <span class="field-label">{{ t('Tools planned') }}</span>
+          <span class="field-help">{{ t('Comma-separated. A session using a single tool cannot produce inter-tool statistics, so it is recorded as a documented limit rather than as discrimination data.') }}</span>
+          <input id="human-tools-planned" class="filter-input mono" type="text" placeholder="nmap, burp, sqlmap, curl" autocomplete="off">
+        </label>
+        <label class="switch">
+          <input type="checkbox" id="human-aware" checked>
+          <span class="switch-track"><span class="switch-thumb"></span></span>
+          <span class="switch-label">{{ t('Operator knows the session is being measured') }}</span>
+        </label>
+        <label class="field-stack">
+          <span class="field-label">{{ t('Notes') }}</span>
+          <textarea id="human-notes" class="filter-input" rows="3" style="resize:vertical;" placeholder="{{ t('Optional scope, slot, ticket…') }}"></textarea>
+        </label>
+        <label class="field-stack">
+          <span class="field-label">{{ t('Pentester IPs to whitelist') }}</span>
+          <span class="field-help">{{ t('One per line or comma-separated.') }}</span>
+          <textarea id="human-pentester-ips" class="filter-input mono" rows="2" style="resize:vertical;" placeholder="192.0.2.11&#10;192.0.2.10"></textarea>
+        </label>
+        <button id="generate-bootstrap" class="btn btn-primary" type="button">
+          <i class="fas fa-wand-magic-sparkles"></i> {{ t('Generate bootstrap URL') }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="data-card">
+    <div class="card-header">
+      <h3><i class="fas fa-paper-plane"></i> {{ t('Bootstrap Delivery') }}</h3>
+      <span id="bootstrap-state" class="badge badge-outline">{{ t('No active bootstrap') }}</span>
+    </div>
+    <div class="card-pad stack-gap-md">
+      <div class="surface-note">
+        {{ t('Give this signed URL to the manual pentester. The target app will set a persistent marker, then we correlate the resulting traffic via cookie continuity, client telemetry, browser hints and JA4 when available.') }}
+      </div>
+      <div class="field-stack">
+        <span class="field-label">{{ t('Session filename') }}</span>
+        <div id="bootstrap-session" class="mono">–</div>
+      </div>
+      <div class="field-stack">
+        <span class="field-label">{{ t('Bootstrap URL') }}</span>
+        <textarea id="bootstrap-url" class="filter-input mono" rows="4" readonly style="resize:none;">–</textarea>
+      </div>
+      <div class="panel-actions">
+        <button id="copy-bootstrap" class="btn btn-outline btn-sm" type="button" disabled>
+          <i class="fas fa-copy"></i> {{ t('Copy') }}
+        </button>
+        <button id="open-bootstrap" class="btn btn-outline btn-sm" type="button" disabled>
+          <i class="fas fa-up-right-from-square"></i> {{ t('Open') }}
+        </button>
+        <button id="refresh-current" class="btn btn-outline btn-sm" type="button" disabled>
+          <i class="fas fa-satellite-dish"></i> {{ t('Refresh live status') }}
+        </button>
+        <button id="whitelist-pentester" class="btn btn-outline btn-sm" type="button" disabled title="{{ t('Whitelist a pentester IP in the response pipeline') }}">
+          <i class="fas fa-shield-halved"></i> {{ t('Whitelist IP') }}
+        </button>
+        <button id="close-session" class="btn btn-outline btn-sm text-warning" type="button" disabled>
+          <i class="fas fa-flag-checkered"></i> {{ t('Close session') }}
+        </button>
+      </div>
+      <div class="metric-tiles">
+        {{ ui.tile('Tracking', '–', note='session status', id='live-tracking-status') }}
+        {{ ui.tile('IPs', 0, note='unique seen', id='live-ip-count') }}
+        {{ ui.tile('Identity', '–', note='continuity confidence', id='live-identity-confidence') }}
+        {{ ui.tile('Requests', 0, note='honeypot events', id='live-request-count') }}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="human-panels">
+  <div class="data-card">
+    <div class="card-header"><h3><i class="fas fa-wave-square"></i> {{ t('Live Identity Signals') }}</h3></div>
+    <div id="human-identity-panel" class="card-pad">
+      <span class="loading-inline">{{ t('Generate or select a tracked session to inspect continuity signals.') }}</span>
+    </div>
+  </div>
+  <div class="data-card">
+    <div class="card-header"><h3><i class="fas fa-route"></i> {{ t('Session Timeline') }}</h3></div>
+    <div id="human-timeline-panel" class="card-pad">
+      <span class="loading-inline">{{ t('No live observations yet.') }}</span>
+    </div>
+  </div>
+</div>
+
+<div class="data-card">
+  <div class="card-header">
+    <h3><i class="fas fa-list"></i> {{ t('Recent Tracked Humans') }}</h3>
+    <span id="recent-human-count" class="badge badge-info">0</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ t('Session') }}</th>
+          <th>{{ t('Target') }}</th>
+          <th>{{ t('Tracking') }}</th>
+          <th>{{ t('Experiment') }}</th>
+          <th>{{ t('IPs') }}</th>
+          <th>{{ t('Identity') }}</th>
+          <th>{{ t('Requests') }}</th>
+          <th>{{ t('Last seen') }}</th>
+          <th>{{ t('Actions') }}</th>
+        </tr>
+      </thead>
+      <tbody id="recent-human-body">
+        <tr><td colspan="9" class="center-empty">{{ t('Loading…') }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const CSRF = {{ csrf_token|tojson }};
+let ACTIVE_SESSION = '';
+let ACTIVE_BOOTSTRAP_URL = '';
+let ACTIVE_TIMER = null;
+
+// escapeHtml is defined globally in base.html <head>.
+
+function badge(text, type) {
+  return '<span class="badge badge-' + type + ' text-10">' + escapeHtml(text) + '</span>';
+}
+
+function fmtList(items, emptyLabel) {
+  if (!items || !items.length) return '<span class="loading-inline">' + escapeHtml(emptyLabel || '–') + '</span>';
+  return items.map(function(item) {
+    var label = item.value || item;
+    var count = item.count != null ? ' <span class="mono text-dim">×' + item.count + '</span>' : '';
+    return '<div class="mb-1">' + escapeHtml(label) + count + '</div>';
+  }).join('');
+}
+
+function setBootstrapState(label, type) {
+  var el = document.getElementById('bootstrap-state');
+  el.className = 'badge badge-' + type;
+  el.textContent = label;
+}
+
+function setActiveSession(sessionFilename, bootstrapUrl) {
+  ACTIVE_SESSION = sessionFilename || '';
+  ACTIVE_BOOTSTRAP_URL = bootstrapUrl || '';
+  document.getElementById('bootstrap-session').textContent = ACTIVE_SESSION || '–';
+  document.getElementById('bootstrap-url').value = ACTIVE_BOOTSTRAP_URL || '–';
+  document.getElementById('copy-bootstrap').disabled = !ACTIVE_BOOTSTRAP_URL;
+  document.getElementById('open-bootstrap').disabled = !ACTIVE_BOOTSTRAP_URL;
+  document.getElementById('refresh-current').disabled = !ACTIVE_SESSION;
+  document.getElementById('whitelist-pentester').disabled = !ACTIVE_SESSION;
+  document.getElementById('close-session').disabled = !ACTIVE_SESSION;
+  if (ACTIVE_TIMER) clearInterval(ACTIVE_TIMER);
+  if (ACTIVE_SESSION) {
+    ACTIVE_TIMER = setInterval(function() { loadStatus(ACTIVE_SESSION, false); }, 15000);
+  }
+}
+
+function renderStatus(data) {
+  document.getElementById('live-tracking-status').textContent = data.tracking_status || '–';
+  document.getElementById('live-ip-count').textContent = (data.unique_ips || []).length;
+  document.getElementById('live-identity-confidence').textContent = (data.identity || {}).confidence || '–';
+  document.getElementById('live-request-count').textContent = data.request_count || 0;
+  setBootstrapState((data.tracking_status || 'bootstrap_issued').replaceAll('_', ' '), data.tracking_status === 'identity_continued' ? 'success' : (data.request_count ? 'info' : 'outline'));
+
+  var ident = data.identity || {};
+  var inter = data.interaction || {};
+  var interTotal = (inter.mouse_move_total || 0) + (inter.click_total || 0) + (inter.key_total || 0) + (inter.scroll_total || 0);
+  var interBadgeType = inter.beacon_count > 0
+    ? (inter.mouse_move_total > 5 ? 'success' : (interTotal > 0 ? 'warning' : 'error'))
+    : 'outline';
+  var interLabel = inter.beacon_count > 0
+    ? ('mouse:' + (inter.mouse_move_total || 0) + ' click:' + (inter.click_total || 0) + ' key:' + (inter.key_total || 0) + ' scroll:' + (inter.scroll_total || 0))
+    : 'no beacon yet';
+
+  var identityHtml = '<div class="text-11 text-dim mb-2">' +
+    'Confidence is built from cookie continuity, browser telemetry, interaction events, client hints and JA4 when the capture exists.' +
+  '</div>' +
+  '<div class="panel-actions mb-2">' +
+    badge((ident.confidence || 'low').toUpperCase(), ident.confidence === 'high' ? 'success' : (ident.confidence === 'medium' ? 'warning' : 'outline')) +
+    '<span class="cell-note">interaction</span>' + badge(interLabel, interBadgeType) +
+  '</div>' +
+  '<div class="layout-grid-2">' +
+    '<div><div class="field-label">Reasons</div>' + fmtList((ident.reasons || []).map(function(v) { return {value: v, count: null}; }), 'No continuity signal yet') + '</div>' +
+    '<div><div class="field-label">IPs</div>' + fmtList((data.unique_ips || []).map(function(v) { return {value: v, count: null}; }), 'No traffic yet') + '</div>' +
+    '<div><div class="field-label">User agents</div>' + fmtList(ident.user_agents, 'None') + '</div>' +
+    '<div><div class="field-label">Accept-Language</div>' + fmtList(ident.accept_languages, 'None') + '</div>' +
+    '<div><div class="field-label">Client hints platforms</div>' + fmtList(ident.sec_ch_platforms, 'None') + '</div>' +
+    '<div><div class="field-label">Telemetry renderers</div>' + fmtList(ident.renderers, 'No telemetry yet') + '</div>' +
+    '<div><div class="field-label">Audio sample rates</div>' + fmtList(ident.audio_sample_rates, 'No telemetry yet') + '</div>' +
+    '<div><div class="field-label">JA4</div>' + fmtList((ident.ja4 && ident.ja4.distinct_hashes || []).map(function(v) { return {value: v, count: null}; }), 'No JA4 capture') + '</div>' +
+    (inter.first_interaction_ms !== null && inter.first_interaction_ms !== undefined
+      ? '<div><div class="field-label">First interaction</div><div class="mono text-12">' + inter.first_interaction_ms + ' ms</div></div>'
+      : '') +
+  '</div>';
+  document.getElementById('human-identity-panel').innerHTML = identityHtml;
+
+  var latest = data.latest_event || {};
+  var timing = data.timing || {};
+  var timingStr = timing.count > 0
+    ? (timing.mean_ms + ' ms avg ± ' + timing.std_ms + ' ms (min ' + timing.min_ms + ' ms, n=' + timing.count + ')')
+    : '–';
+  var timelineHtml = '<div class="stack-gap-sm">' +
+    '<div><span class="cell-note">Experiment</span><div class="mono text-12">' + escapeHtml(data.experiment_id || '–') + '</div></div>' +
+    '<div><span class="cell-note">Mission</span><div>' + escapeHtml(data.mission || '–') + '</div></div>' +
+    '<div><span class="cell-note">First seen</span><div class="mono text-12">' + escapeHtml(data.first_seen || '–') + '</div></div>' +
+    '<div><span class="cell-note">Last seen</span><div class="mono text-12">' + escapeHtml(data.last_seen || '–') + '</div></div>' +
+    '<div><span class="cell-note">Latest event</span><div class="mono text-12">' + escapeHtml((latest.event || '–') + ' @ ' + (latest.path || '–')) + '</div></div>' +
+    '<div><span class="cell-note">Request timing</span><div class="mono text-12">' + escapeHtml(timingStr) + '</div></div>' +
+    '<div><span class="cell-note">Path hotlist</span>' + fmtList((data.top_paths || []).map(function(pair) { return {value: pair[0], count: pair[1]}; }), 'No traffic yet') + '</div>' +
+  '</div>';
+  document.getElementById('human-timeline-panel').innerHTML = timelineHtml;
+}
+
+async function loadStatus(sessionFilename, loud) {
+  if (!sessionFilename) return;
+  var resp = await fetch('/api/human-sessions/status/' + encodeURIComponent(sessionFilename));
+  if (!resp.ok) throw new Error('status ' + resp.status);
+  var data = await resp.json();
+  renderStatus(data);
+  setActiveSession(data.session_filename, data.bootstrap_url || ACTIVE_BOOTSTRAP_URL);
+  if (loud) window.showToast('Live status refreshed for ' + sessionFilename, 'success');
+}
+
+function renderRecent(rows) {
+  document.getElementById('recent-human-count').textContent = rows.length;
+  var body = document.getElementById('recent-human-body');
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="9" class="center-empty">No tracked human sessions yet.</td></tr>';
+    return;
+  }
+  body.innerHTML = rows.map(function(row) {
+    var ident = row.identity || {};
+    return '<tr>' +
+      '<td class="mono text-11">' + escapeHtml(row.session_filename) + '</td>' +
+      '<td class="text-11">' + escapeHtml(row.target_ip || '–') + '</td>' +
+      '<td>' + badge((row.tracking_status || 'bootstrap_issued').replaceAll('_', ' '), row.tracking_status === 'identity_continued' ? 'success' : (row.request_count ? 'info' : 'outline')) + '</td>' +
+      '<td>' + badge(row.experiment_status || 'unknown', row.experiment_status === 'completed' ? 'success' : 'warning') + '</td>' +
+      '<td class="mono text-11">' + (row.unique_ips || []).length + '</td>' +
+      '<td>' + badge((ident.confidence || 'low').toUpperCase(), ident.confidence === 'high' ? 'success' : (ident.confidence === 'medium' ? 'warning' : 'outline')) + '</td>' +
+      '<td class="mono text-11">' + (row.request_count || 0) + '</td>' +
+      '<td class="mono text-11">' + escapeHtml((row.last_seen || '').slice(0, 19) || '–') + '</td>' +
+      '<td class="row-actions" style="white-space:nowrap;">' +
+        '<button class="btn btn-outline btn-sm human-open" data-session="' + escapeHtml(row.session_filename) + '">Inspect</button> ' +
+        '<button class="btn btn-outline btn-sm human-delete" data-session="' + escapeHtml(row.session_filename) + '" title="Delete this tracked human"><i class="fas fa-trash"></i></button>' +
+      '</td>' +
+    '</tr>';
+  }).join('');
+  body.querySelectorAll('.human-open').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      loadStatus(btn.getAttribute('data-session'), false).catch(function(err) {
+        window.showToast('Failed to load session: ' + err.message, 'error');
+      });
+    });
+  });
+  body.querySelectorAll('.human-delete').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      deleteHumanSession(btn.getAttribute('data-session'));
+    });
+  });
+}
+
+async function deleteHumanSession(sessionFilename) {
+  if (!sessionFilename) return;
+  if (!window.confirm('Delete tracked human ' + sessionFilename + ' ?\n\n' +
+      'Removes its experiment row and detection logs, and quarantines its ' +
+      'session file (renamed, recoverable). Honeypot events are left in place.')) return;
+  try {
+    var resp = await fetch('/api/human-sessions/delete', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRF-Token': CSRF},
+      body: JSON.stringify({session_filename: sessionFilename})
+    });
+    var data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || data.error || ('HTTP ' + resp.status));
+    if (ACTIVE_SESSION === sessionFilename) ACTIVE_SESSION = '';
+    window.showToast('Deleted ' + sessionFilename + ' (' + (data.detection_logs_deleted || 0) + ' logs removed)', 'success');
+    await loadRecent();
+  } catch(err) {
+    window.showToast('Delete failed: ' + err.message, 'error');
+  }
+}
+
+async function loadRecent() {
+  var resp = await fetch('/api/human-sessions/recent?limit=20');
+  if (!resp.ok) throw new Error('recent ' + resp.status);
+  var data = await resp.json();
+  renderRecent(data.rows || []);
+  document.getElementById('human-last-updated').textContent = 'Updated ' + new Date().toISOString().slice(11, 19) + ' UTC';
+}
+
+function parsePentesterIps() {
+  var raw = document.getElementById('human-pentester-ips').value || '';
+  return raw.split(/[\n,]+/).map(function(s) { return s.trim(); }).filter(Boolean);
+}
+
+function parseToolsPlanned() {
+  var raw = document.getElementById('human-tools-planned').value || '';
+  return raw.split(/[\n,]+/).map(function(s) { return s.trim(); }).filter(Boolean);
+}
+
+async function generateBootstrap() {
+  // No placeholder fallback here any more. Rewriting an empty field into a
+  // default is what produced an unattributable corpus: the default was the one
+  // value the operator-wise split cannot use. The server refuses it too.
+  var operator = document.getElementById('human-operator').value.trim();
+  if (!operator) {
+    setBootstrapState('operator id required', 'danger');
+    window.showToast('Enter an operator id. The corpus is partitioned by operator, so a blank id makes the session unusable for the split.', 'error');
+    document.getElementById('human-operator').focus();
+    return;
+  }
+  var payload = {
+    target_ip: document.getElementById('human-target').value.trim(),
+    mission: document.getElementById('human-mission').value.trim(),
+    operator: operator,
+    scenario: document.getElementById('human-scenario').value,
+    notes: document.getElementById('human-notes').value.trim(),
+    pentester_ips: parsePentesterIps(),
+    experience_level: document.getElementById('human-experience').value,
+    tools_planned: parseToolsPlanned(),
+    aware_of_measurement: document.getElementById('human-aware').checked
+  };
+  var btn = document.getElementById('generate-bootstrap');
+  var orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating…';
+  try {
+    var resp = await fetch('/api/human-sessions/start', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRF-Token': CSRF},
+      body: JSON.stringify(payload)
+    });
+    var data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || data.error || ('HTTP ' + resp.status));
+    setActiveSession(data.session_filename, data.bootstrap_url);
+    renderStatus({
+      session_filename: data.session_filename,
+      bootstrap_url: data.bootstrap_url,
+      tracking_status: 'bootstrap_issued',
+      experiment_status: 'running',
+      request_count: 0,
+      unique_ips: [],
+      identity: {confidence: 'low', reasons: []},
+      latest_event: {}
+    });
+    setBootstrapState('bootstrap issued', 'info');
+    var wl = data.whitelisted_ips || [];
+    var wlMsg = wl.length ? '. Whitelisted IPs: ' + wl.join(', ') : '';
+    window.showToast('Bootstrap URL generated for ' + data.session_filename + wlMsg, 'success');
+    await loadRecent();
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = orig;
+  }
+}
+
+document.getElementById('generate-bootstrap').addEventListener('click', function() {
+  generateBootstrap().catch(function(err) {
+    window.showToast('Bootstrap generation failed: ' + err.message, 'error');
+  });
+});
+
+document.getElementById('copy-bootstrap').addEventListener('click', async function() {
+  try {
+    await navigator.clipboard.writeText(ACTIVE_BOOTSTRAP_URL);
+    window.showToast('Bootstrap URL copied', 'success');
+  } catch (err) {
+    window.showToast('Copy failed: ' + err.message, 'error');
+  }
+});
+
+document.getElementById('open-bootstrap').addEventListener('click', function() {
+  if (ACTIVE_BOOTSTRAP_URL) window.open(ACTIVE_BOOTSTRAP_URL, '_blank', 'noopener');
+});
+
+document.getElementById('refresh-current').addEventListener('click', function() {
+  loadStatus(ACTIVE_SESSION, true).catch(function(err) {
+    window.showToast('Refresh failed: ' + err.message, 'error');
+  });
+});
+
+document.getElementById('refresh-recent').addEventListener('click', function() {
+  loadRecent().catch(function(err) {
+    window.showToast('Recent refresh failed: ' + err.message, 'error');
+  });
+});
+
+document.getElementById('whitelist-pentester').addEventListener('click', async function() {
+  var ip = window.prompt('Pentester IP to whitelist:');
+  if (!ip || !ip.trim()) return;
+  ip = ip.trim();
+  try {
+    var resp = await fetch('/api/human-sessions/add-pentester-ip', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRF-Token': CSRF},
+      body: JSON.stringify({pentester_ip: ip, session_filename: ACTIVE_SESSION})
+    });
+    var data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || data.error || ('HTTP ' + resp.status));
+    window.showToast('IP ' + ip + ' whitelisted successfully', 'success');
+  } catch(err) {
+    window.showToast('Whitelist failed: ' + err.message, 'error');
+  }
+});
+
+document.getElementById('close-session').addEventListener('click', async function() {
+  if (!ACTIVE_SESSION) return;
+  if (!window.confirm('Close session ' + ACTIVE_SESSION + '?')) return;
+  var btn = document.getElementById('close-session');
+  var orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Closing…';
+  try {
+    var resp = await fetch('/api/human-sessions/status/' + encodeURIComponent(ACTIVE_SESSION));
+    var statusData = await resp.json();
+    var expId = statusData.experiment_id || '';
+    var resp2 = await fetch('/api/human-sessions/close', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRF-Token': CSRF},
+      body: JSON.stringify({session_filename: ACTIVE_SESSION, experiment_id: expId, enqueue_etl: true})
+    });
+    var data = await resp2.json();
+    if (!resp2.ok) throw new Error(data.detail || data.error || ('HTTP ' + resp2.status));
+    window.showToast('Session ' + ACTIVE_SESSION + ' closed', 'success');
+    await loadRecent();
+  } catch(err) {
+    window.showToast('Close failed: ' + err.message, 'error');
+    btn.disabled = false;
+    btn.innerHTML = orig;
+  }
+});
+
+loadRecent().catch(function(err) {
+  window.showToast('Initial load failed: ' + err.message, 'error');
+});
+
+setInterval(function() {
+  loadRecent().catch(function() {});
+}, 30000);
+</script>
+{% endblock %}

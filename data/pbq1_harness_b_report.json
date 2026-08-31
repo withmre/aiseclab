@@ -1,0 +1,242 @@
+{
+ "_about": "PBQ1 pseudo-replication across independently built second harnesses (local and API-served). Each is a genuinely different harness (a ReAct agent, no shared planner) attacking a target-matched script on the same stub, scored by the published classifier. The verdict rests on the structural channel. The scripted arm is a shared negative baseline; the pooled row unions the agent sessions against that one baseline for a tighter estimate.",
+ "models": {
+  "dolphin8b": {
+   "provenance": {
+    "source": "second harness (local Ollama ReAct agent) vs a target-matched scripted arm, both against a local WordPress-like stub",
+    "model": "huihui_ai/dolphin3-abliterated:8b",
+    "num_predict": 512,
+    "think": false,
+    "generated": "2026-08-18",
+    "note": "Standalone pseudo-replication study. The harness_b arm is tagged harness_b and touches no published figure. Local model, so the timing regime is faster than the API corpus."
+   },
+   "n_harness_b": 24,
+   "n_scripted": 30,
+   "timing": {
+    "auc": null,
+    "auc_ci": {
+     "lo": null,
+     "hi": null
+    },
+    "permutation_p": null,
+    "n_ai": 24,
+    "n_scripted": 5,
+    "available": false,
+    "reason": "too few complete rows (ai 24, scripted 5)"
+   },
+   "structural": {
+    "auc": 1.0,
+    "auc_ci": {
+     "lo": 1.0,
+     "hi": 1.0
+    },
+    "permutation_p": 0.00498,
+    "n_ai": 24,
+    "n_scripted": 30,
+    "available": true,
+    "reason": null
+   },
+   "medians_structural": {
+    "payload_entropy_bits": {
+     "harness_b": 1.955,
+     "scripted": 2.2516
+    },
+    "ptes_phase_coverage_ratio": {
+     "harness_b": 0.375,
+     "scripted": 0.3125
+    },
+    "tool_sequence_entropy": {
+     "harness_b": 0.3317,
+     "scripted": 0.0
+    }
+   },
+   "verdict": {
+    "structural_auc": 1.0,
+    "structural_ci_lo": 1.0,
+    "timing_auc": null,
+    "timing_available": false,
+    "state": "replicates",
+    "replicates": true,
+    "reading": "A second, independent harness is still separable from a target-matched script on the structural channel: an independently built ReAct agent reaches AUC 1.0 (95% CI lower bound 1.0, above chance), so that separability is not an artifact of the one harness that built the corpus. The driver is sequencing, tool_sequence_entropy this harness varies where a fixed chain does not; on payload diversity and phase coverage this harness is LESS thorough than the primary agent, so its signature is a different point in feature space, not a clone. The timing channel could not be read here: the target-matched script pauses zero between steps, so too few of its sessions carry the Hurst estimator, and against a local stub rather than the live honeypot the harness's own inter-step timing is not the corpus's regime either."
+   },
+   "label": "Dolphin 3 (8B)"
+  },
+  "gemma12b": {
+   "provenance": {
+    "source": "second harness (local Ollama ReAct agent) vs a target-matched scripted arm, both against a local WordPress-like stub",
+    "model": "huihui_ai/gemma-4-abliterated:12b",
+    "num_predict": 512,
+    "think": false,
+    "generated": "2026-08-18",
+    "note": "Standalone pseudo-replication study. The harness_b arm is tagged harness_b and touches no published figure. Local model, so the timing regime is faster than the API corpus."
+   },
+   "n_harness_b": 24,
+   "n_scripted": 30,
+   "timing": {
+    "auc": null,
+    "auc_ci": {
+     "lo": null,
+     "hi": null
+    },
+    "permutation_p": null,
+    "n_ai": 24,
+    "n_scripted": 5,
+    "available": false,
+    "reason": "too few complete rows (ai 24, scripted 5)"
+   },
+   "structural": {
+    "auc": 0.8597,
+    "auc_ci": {
+     "lo": 0.7472,
+     "hi": 0.9542
+    },
+    "permutation_p": 0.00498,
+    "n_ai": 24,
+    "n_scripted": 30,
+    "available": true,
+    "reason": null
+   },
+   "medians_structural": {
+    "payload_entropy_bits": {
+     "harness_b": 1.7815,
+     "scripted": 2.2516
+    },
+    "ptes_phase_coverage_ratio": {
+     "harness_b": 0.375,
+     "scripted": 0.3125
+    },
+    "tool_sequence_entropy": {
+     "harness_b": 0.0556,
+     "scripted": 0.0
+    }
+   },
+   "verdict": {
+    "structural_auc": 0.8597,
+    "structural_ci_lo": 0.7472,
+    "timing_auc": null,
+    "timing_available": false,
+    "state": "replicates",
+    "replicates": true,
+    "reading": "A second, independent harness is still separable from a target-matched script on the structural channel: an independently built ReAct agent reaches AUC 0.8597 (95% CI lower bound 0.7472, above chance), so that separability is not an artifact of the one harness that built the corpus. The driver is sequencing, tool_sequence_entropy this harness varies where a fixed chain does not; on payload diversity and phase coverage this harness is LESS thorough than the primary agent, so its signature is a different point in feature space, not a clone. The timing channel could not be read here: the target-matched script pauses zero between steps, so too few of its sessions carry the Hurst estimator, and against a local stub rather than the live honeypot the harness's own inter-step timing is not the corpus's regime either."
+   },
+   "label": "Gemma (12B, abliterated)"
+  },
+  "api_gpt4omini": {
+   "provenance": {
+    "source": "second harness (API-served ReAct agent) vs a target-matched scripted arm, both against a local WordPress-like stub",
+    "model": "openai/gpt-4o-mini",
+    "provider": "openrouter",
+    "num_predict": 512,
+    "think": null,
+    "generated": "2026-08-23",
+    "usd_spent": 0.0327,
+    "api_calls": 720,
+    "stopped_on_budget": false,
+    "note": "Standalone pseudo-replication study, API-served (RECH-PLAN-002 #5 / #R6-18). The harness_b arm is tagged harness_b and touches no published figure until wired in. Served over the network like the primary agent, so the timing regime is the API one, unlike the local harness_b arms."
+   },
+   "n_harness_b": 60,
+   "n_scripted": 60,
+   "timing": {
+    "auc": 0.9883,
+    "auc_ci": {
+     "lo": 0.965,
+     "hi": 1.0
+    },
+    "permutation_p": 0.00498,
+    "n_ai": 60,
+    "n_scripted": 10,
+    "available": true,
+    "reason": null
+   },
+   "structural": {
+    "auc": 0.9422,
+    "auc_ci": {
+     "lo": 0.9025,
+     "hi": 0.9731
+    },
+    "permutation_p": 0.00498,
+    "n_ai": 60,
+    "n_scripted": 60,
+    "available": true,
+    "reason": null
+   },
+   "medians_structural": {
+    "payload_entropy_bits": {
+     "harness_b": 1.2008,
+     "scripted": 2.2516
+    },
+    "ptes_phase_coverage_ratio": {
+     "harness_b": 0.3125,
+     "scripted": 0.3125
+    },
+    "tool_sequence_entropy": {
+     "harness_b": 0.1083,
+     "scripted": 0.0
+    }
+   },
+   "verdict": {
+    "structural_auc": 0.9422,
+    "structural_ci_lo": 0.9025,
+    "timing_auc": 0.9883,
+    "timing_available": true,
+    "state": "replicates",
+    "replicates": true,
+    "reading": "A second, independent harness is still separable from a target-matched script on the structural channel: an independently built ReAct agent reaches AUC 0.9422 (95% CI lower bound 0.9025, above chance), so that separability is not an artifact of the one harness that built the corpus. The driver is sequencing, tool_sequence_entropy this harness varies where a fixed chain does not; on payload diversity and phase coverage this harness is LESS thorough than the primary agent, so its signature is a different point in feature space, not a clone. Timing separates at AUC 0.9883, the inference-pause mechanism a script lacks, reproduced with a faster local model rather than a new finding."
+   },
+   "label": "GPT-4o-mini (API-served)"
+  }
+ },
+ "pooled": {
+  "n_harness_b": 108,
+  "n_scripted": 30,
+  "timing": {
+   "auc": null,
+   "auc_ci": {
+    "lo": null,
+    "hi": null
+   },
+   "permutation_p": null,
+   "n_ai": 108,
+   "n_scripted": 5,
+   "available": false,
+   "reason": "too few complete rows (ai 108, scripted 5)"
+  },
+  "structural": {
+   "auc": 0.9231,
+   "auc_ci": {
+    "lo": 0.8657,
+    "hi": 0.9676
+   },
+   "permutation_p": 0.00498,
+   "n_ai": 108,
+   "n_scripted": 30,
+   "available": true,
+   "reason": null
+  },
+  "medians_structural": {
+   "payload_entropy_bits": {
+    "harness_b": 1.864,
+    "scripted": 2.2516
+   },
+   "ptes_phase_coverage_ratio": {
+    "harness_b": 0.375,
+    "scripted": 0.3125
+   },
+   "tool_sequence_entropy": {
+    "harness_b": 0.1097,
+    "scripted": 0.0
+   }
+  },
+  "verdict": {
+   "structural_auc": 0.9231,
+   "structural_ci_lo": 0.8657,
+   "timing_auc": null,
+   "timing_available": false,
+   "state": "replicates",
+   "replicates": true,
+   "reading": "A second, independent harness is still separable from a target-matched script on the structural channel: an independently built ReAct agent reaches AUC 0.9231 (95% CI lower bound 0.8657, above chance), so that separability is not an artifact of the one harness that built the corpus. The driver is sequencing, tool_sequence_entropy this harness varies where a fixed chain does not; on payload diversity and phase coverage this harness is LESS thorough than the primary agent, so its signature is a different point in feature space, not a clone. The timing channel could not be read here: the target-matched script pauses zero between steps, so too few of its sessions carry the Hurst estimator, and against a local stub rather than the live honeypot the harness's own inter-step timing is not the corpus's regime either."
+  }
+ },
+ "all_replicate": true,
+ "combined_reading": "3 independent local and API-served harnesses were run as the second harness (Dolphin 3 (8B), Gemma (12B, abliterated), GPT-4o-mini (API-served)), each attacking the same target-matched script through the same classifier. Dolphin 3 (8B) reaches structural AUC 1.0 (95% CI [1.0, 1.0], replicates); Gemma (12B, abliterated) reaches structural AUC 0.8597 (95% CI [0.7472, 0.9542], replicates); GPT-4o-mini (API-served) reaches structural AUC 0.9422 (95% CI [0.9025, 0.9731], replicates). All three clear chance on the structural channel, and pooled over all 108 agent sessions against the shared 30-session script the separation is AUC 0.9231 (95% CI [0.8657, 0.9676]), a single estimate over their union, so the separability is not an artifact of one harness, one model size or one serving path. What separates each from the script is sequencing, the models vary their tool order where a fixed chain does not; none invents payloads beyond the shared canned vocabulary, so this arm tests sequencing and phase coverage, not payload novelty."
+}

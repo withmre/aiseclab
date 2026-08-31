@@ -1,0 +1,918 @@
+{% extends "base.html" %}
+{% block title %}{{ t('Monitoring') }}{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css?v=20260830c">
+{% endblock %}
+
+{% block breadcrumbs %}
+{% import "_ui.html" as ui with context %}
+{{ ui.crumb('fa-desktop', 'Monitoring', [{'href': '/', 'label': 'Dashboard'}]) }}
+{% endblock %}
+
+{% block content %}
+<div class="ops-shell page-shell-compact">
+
+  {% import "_ui.html" as ui with context %}
+  {% call ui.page_head('Monitoring', sub=t('Container health, ingestion freshness, attack origins and the live log stream.')) %}
+      <button class="refresh-pill" id="ops-refresh" type="button">
+        <i class="fas fa-rotate" id="ops-refresh-icon"></i>
+        {{ t('Refresh') }} <span class="mono" id="ops-refresh-countdown">15</span>s
+      </button>
+  {% endcall %}
+
+  <div class="inline-meta" id="ops-status-chips">
+    <span class="badge {% if service_health.issues %}badge-danger{% else %}badge-success{% endif %}">
+      <i class="fas fa-layer-group"></i> {{ service_health.summary }}
+    </span>
+    <span class="badge {% if ingestion.honeypot_log_exists %}badge-success{% else %}badge-warning{% endif %}">
+      <i class="fas fa-file-waveform"></i>
+      {{ t('Honeypot log') }} {% if ingestion.honeypot_log_exists %}{{ t('present') }}{% else %}{{ t('missing') }}{% endif %}
+    </span>
+    <span class="badge {% if service_health.available %}badge-success{% else %}badge-warning{% endif %}">
+      <i class="fas fa-cubes"></i>
+      {% if service_health.available %}{{ t('Compose reachable') }}{% else %}{{ t('Compose unavailable') }}{% endif %}
+    </span>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <span class="stat-label">{{ t('Critical services') }}</span>
+      <span class="stat-value" id="sum-critical-up">{{ service_health.services | selectattr("critical") | selectattr("status", "equalto", "ok") | list | length }}/{{ service_health.services | selectattr("critical") | list | length }}</span>
+      <span class="stat-trend">{{ t('WordPress honeypot + logger') }}</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">{{ t('CPU') }}</span>
+      <span class="stat-value" id="sum-cpu">{{ cpu_pct }}%</span>
+      <span class="stat-trend">{{ t('Host load') }}</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">{{ t('RAM') }}</span>
+      <span class="stat-value" id="sum-ram">{{ ram_pct }}%</span>
+      <span class="stat-trend" id="sum-ram-hint">{{ ram_used_gb }} / {{ ram_total_gb }} {{ t('GB') }}</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">{{ t('Disk') }}</span>
+      <span class="stat-value {% if disk_status != 'ok' %}text-warning{% endif %}" id="sum-disk">{{ disk_pct }}%</span>
+      <span class="stat-trend">{{ t('Data volume') }}</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">{{ t('Honeypot events') }}</span>
+      <span class="stat-value" id="sum-honeypot-events">{{ ingestion.honeypot_events }}</span>
+      <span class="stat-trend" id="sum-honeypot-hint">{{ ingestion.honeypot_last_seen or t('No fresh timestamp in DB') }}</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">{{ t('24h sessions') }}</span>
+      <span class="stat-value" id="sum-recent">{{ recent_count }}</span>
+      <span class="stat-trend">{{ t('Agent + ingestion activity') }}</span>
+    </div>
+  </div>
+
+  <div class="layout-grid-main">
+    <div class="data-card card-fill" id="attack-map-panel">
+      <div class="card-header">
+        <h3 class="card-title-group">{{ t('Attack Atlas') }}
+          <span class="card-sub">{{ t('Geolocated origins from ip_enrichment and recent events.') }}</span>
+        </h3>
+        <div class="header-meta">
+          <select class="filter-input" id="map-hours" aria-label="{{ t('Map window') }}">
+            <option value="24">{{ t('24h') }}</option>
+            <option value="72">{{ t('72h') }}</option>
+            <option value="168" selected>{{ t('7 days') }}</option>
+            <option value="720">{{ t('30 days') }}</option>
+          </select>
+          <select class="filter-input" id="map-source" aria-label="{{ t('Map source') }}">
+            <option value="">{{ t('All sources') }}</option>
+            <option value="siem">{{ t('SIEM') }}</option>
+            <option value="honeypot">{{ t('Honeypot') }}</option>
+            <option value="client_fp">{{ t('Client FP') }}</option>
+          </select>
+          {# detection_logs is pruned at 48h, so the longer windows above cannot
+             be served in full. This says so instead of passing two days off as
+             a week. Inherits the muted type of .header-meta, no new rule. #}
+          <span id="map-coverage" hidden></span>
+        </div>
+      </div>
+      <div class="map-shell">
+        <div class="map-stage">
+          <div id="attack-map"></div>
+          <div class="map-overlay map-stats" id="map-stats" hidden>
+            <span><strong id="map-stat-sources">0</strong>{{ t('sources') }}</span>
+            <span><strong id="map-stat-events">0</strong>{{ t('events') }}</span>
+            <span><strong id="map-stat-countries">0</strong>{{ t('countries') }}</span>
+          </div>
+          <div class="map-tools">
+            <button type="button" class="map-tool" id="map-zoom-in" title="{{ t('Zoom in') }}" aria-label="{{ t('Zoom in') }}"><i class="fas fa-plus"></i></button>
+            <button type="button" class="map-tool" id="map-zoom-out" title="{{ t('Zoom out') }}" aria-label="{{ t('Zoom out') }}"><i class="fas fa-minus"></i></button>
+            <button type="button" class="map-tool" id="map-fit" title="{{ t('Fit to sources') }}" aria-label="{{ t('Fit to sources') }}"><i class="fas fa-crosshairs"></i></button>
+          </div>
+          <div class="map-empty-note" id="attack-map-empty" hidden>{{ t('No geolocated attack sources in this window.') }}</div>
+        </div>
+        <div class="map-legend-bar" id="map-legend">
+          <span class="map-legend-key"><i class="map-swatch critical"></i><span id="map-key-critical">{{ t('Critical') }}</span></span>
+          <span class="map-legend-key"><i class="map-swatch elevated"></i><span id="map-key-elevated">{{ t('Elevated') }}</span></span>
+          <span class="map-legend-key"><i class="map-swatch watch"></i><span id="map-key-watch">{{ t('Watch') }}</span></span>
+          <span class="map-legend-key"><i class="map-swatch clean"></i><span id="map-key-clean">{{ t('Below threshold') }}</span></span>
+          <span class="map-legend-scale"><i></i><i></i><i></i>{{ t('disc area = events') }}</span>
+          <span class="map-legend-key"><i class="map-swatch country"></i>{{ t('country tint = sources') }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="map-side">
+      <div class="data-card">
+        <div class="card-header">
+          <h3 class="card-title-group">{{ t('Runtime services') }}
+            <span class="card-sub">{{ t('Actual state from docker compose ps.') }}</span>
+          </h3>
+          <span class="mono-mini" id="svc-checked-at">{{ service_health.checked_at }}</span>
+        </div>
+        <div class="card-body service-stack" id="service-list">
+          {% for svc in service_health.services %}
+          <article class="service-row">
+            <span class="service-dot {{ svc.status }}"></span>
+            <div class="service-main">
+              <strong>{{ svc.label }}</strong>
+              <span>{{ svc.detail }}</span>
+            </div>
+            <div class="service-state">{{ svc.state }}</div>
+          </article>
+          {% else %}
+          <div class="empty-state">{{ t('Docker compose did not answer, so no service state is available.') }}</div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="data-card">
+        <div class="card-header">
+          <h3 class="card-title-group">{{ t('Top countries') }}
+            <span class="card-sub">{{ t('Unique IPs over the active window.') }}</span>
+          </h3>
+        </div>
+        <div class="country-stack" id="country-stack">
+          {% for country in attack_map.countries %}
+          <div class="country-bar">
+            <div class="country-bar-top"><strong>{{ country.country }}</strong><span class="mono-mini">{{ country.ip_count }}</span></div>
+            <div class="country-bar-track"><div class="country-bar-fill" style="width: {{ (country.ip_count / (attack_map.countries[0].ip_count if attack_map.countries else 1) * 100)|round(0, 'ceil') }}%"></div></div>
+          </div>
+          {% else %}
+          <div class="empty-state">{{ t('No geolocated sources yet.') }}</div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="data-card">
+        <div class="card-header">
+          <h3 class="card-title-group">{{ t('Ingestion pulse') }}
+            <span class="card-sub">{{ t('Freshness of captured signals.') }}</span>
+          </h3>
+        </div>
+        <div class="card-body">
+          <ul class="signal-list" id="ingestion-list">
+            {% for row in ingestion.sources %}
+            <li>
+              <div>
+                <strong>{{ row.source }}</strong>
+                <span>{{ row.last_seen or t('No timestamp captured') }}</span>
+              </div>
+              <span class="mono-mini">{{ row.count }}</span>
+            </li>
+            {% endfor %}
+            <li>
+              <div>
+                <strong>{{ t('honeypot log file') }}</strong>
+                <span>{{ ingestion.honeypot_log_path or t('not found') }}</span>
+              </div>
+              <span class="mono-mini">{{ ingestion.honeypot_log_age_seconds if ingestion.honeypot_log_age_seconds is not none else '-' }}</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout-grid-2">
+    <div class="data-card">
+      <div class="card-header">
+        <h3 class="card-title-group">{{ t('Pipeline integrity') }}
+          <span class="card-sub">{{ t('Detection events dropped or buffered since start. Non-zero drops evict real history.') }}</span>
+        </h3>
+      </div>
+      <div class="card-body">
+        <div class="metric-tiles">
+          <div class="stat-card">
+            <span class="stat-label">{{ t('Queue overflow') }}</span>
+            <span class="stat-value {% if queue_overflow_count %}text-warning{% endif %}" id="sum-queue-overflow">{{ queue_overflow_count }}</span>
+            <span class="stat-trend">{{ t('Ingest queue full') }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">{{ t('Log drops') }}</span>
+            <span class="stat-value {% if detection_log_drop_count %}text-danger{% endif %}" id="sum-log-drops">{{ detection_log_drop_count }}</span>
+            <span class="stat-trend">{{ t('Rows evicted at cap') }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">{{ t('Retry buffer') }}</span>
+            <span class="stat-value" id="sum-retry-buffer">{{ detection_retry_buffer_size }}</span>
+            <span class="stat-trend">{{ t('Awaiting DB write') }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="data-card">
+      <div class="card-header">
+        <h3 class="card-title-group">{{ t('Health checks') }}
+          <span class="card-sub">{{ t('Latest sampled probes, written on a timer.') }}</span>
+        </h3>
+      </div>
+      <div class="card-body service-stack">
+        {% for hc in health_checks %}
+        <article class="service-row">
+          <span class="service-dot {{ 'ok' if hc.status == 'ok' else ('warning' if hc.status == 'warning' else 'critical') }}"></span>
+          <div class="service-main">
+            <strong>{{ hc.component or '–' }}</strong>
+            <span>{{ hc.message or '' }}</span>
+          </div>
+          <div class="service-state mono-mini">{{ hc.timestamp or '' }}</div>
+        </article>
+        {% else %}
+        <div class="empty-state">{{ t('No health probe has run yet.') }}</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="layout-grid-2">
+    <div class="data-card" id="event-console">
+      <div class="card-header">
+        <h3 class="card-title-group">{{ t('Event Explorer') }}
+          <span class="card-sub">{{ t('Search and near real-time refresh over detection_logs.') }}</span>
+        </h3>
+      </div>
+      <div class="toolbar-card">
+        <input class="filter-input" id="event-query" placeholder="{{ t('Search IP, path, UA, recon pattern') }}" type="search">
+        <select class="filter-input" id="event-source" aria-label="{{ t('Event source') }}">
+          <option value="">{{ t('All sources') }}</option>
+          <option value="siem">{{ t('SIEM') }}</option>
+          <option value="honeypot">{{ t('Honeypot') }}</option>
+          <option value="client_fp">{{ t('Client FP') }}</option>
+        </select>
+        <select class="filter-input" id="event-hours" aria-label="{{ t('Event window') }}">
+          <option value="6">{{ t('6h') }}</option>
+          <option value="24" selected>{{ t('24h') }}</option>
+          <option value="72">{{ t('72h') }}</option>
+          <option value="168">{{ t('7 days') }}</option>
+        </select>
+        <button class="btn btn-sm" id="event-apply" type="button">{{ t('Apply') }}</button>
+      </div>
+      <div class="table-wrap feed-table-wrap">
+        <table class="compact-table feed-table">
+          <thead>
+            <tr>
+              <th>{{ t('Time') }}</th>
+              <th>{{ t('Source') }}</th>
+              <th>{{ t('IP') }}</th>
+              <th>{{ t('Request') }}</th>
+              <th>{{ t('Signals') }}</th>
+            </tr>
+          </thead>
+          <tbody id="event-table-body">
+            <tr><td colspan="5" class="loading-cell">{{ t('Loading') }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="data-card" id="runtime-console">
+      <div class="card-header">
+        <h3 class="card-title-group">{{ t('Runtime logs') }}
+          <span class="card-sub">{{ t('Bounded tail of recent files with a text filter.') }}</span>
+        </h3>
+      </div>
+      <div class="toolbar-card">
+        <input class="filter-input" id="runtime-query" placeholder="{{ t('Search error, wp-login, docker') }}" type="search">
+        <select class="filter-input" id="runtime-source" aria-label="{{ t('Log file') }}">
+          <option value="all">{{ t('All files') }}</option>
+          <option value="siem">{{ t('SIEM') }}</option>
+          <option value="frontend">{{ t('Frontend') }}</option>
+          <option value="honeypot">{{ t('Honeypot') }}</option>
+        </select>
+      </div>
+      <div class="runtime-grid">
+        <div class="runtime-list" id="runtime-list">
+          <span class="loading-inline">{{ t('Loading') }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="data-card">
+    <div class="card-header">
+      <h3 class="card-title-group">{{ t('AI score trend') }}
+        <span class="card-sub">{{ t('Average score over the last 24 hours.') }}</span>
+      </h3>
+      <div class="inline-meta">
+        <span class="badge badge-success">{{ t('Avg score') }} {{ avg_metrics.avg_ai_score }}%</span>
+        <span class="badge badge-warning">{{ t('Avg entropy') }} {{ "%.2f"|format(avg_metrics.avg_entropy) }} b</span>
+      </div>
+    </div>
+    {% if ai_trend %}
+    <div class="card-body">
+      <div class="trend-bars">
+        {% for hour, score in ai_trend %}
+        <div class="trend-bar {% if score >= 70 %}is-danger{% elif score >= 40 %}is-warning{% else %}is-ok{% endif %}"
+             style="--h: {{ [12, (score * 1.35)|int]|max }}px"
+             title="{{ hour }} - {{ score }}%">
+          <span>{{ hour[11:16] }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <div class="card-body"><div class="empty-state">{{ t('No trend data available for the last 24 hours.') }}</div></div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/vendor/leaflet/leaflet.js?v=20260830c"></script>
+<script>
+(function() {
+  var snapshot = {
+    service_health: {{ service_health | tojson }},
+    ingestion: {{ ingestion | tojson }},
+    attack_map: {{ attack_map | tojson }},
+    events: {{ event_feed.events | tojson }},
+    runtime_logs: {{ runtime_logs.events | tojson }},
+    cpu_pct: {{ cpu_pct | tojson }},
+    recent_count: {{ recent_count | tojson }}
+  };
+
+  var refreshSeconds = 15;
+  var map;
+  var mapLayer;
+  var geoLayer;
+  var choroplethLayer;
+  var graticuleLayer;
+  var worldGeo = null;
+  var lastMapData = null;
+  var mapUnavailable = false;
+  var MAP_HOME = { center: [26, 6], zoom: 2 };
+  var countdownEl = document.getElementById('ops-refresh-countdown');
+  var refreshIcon = document.getElementById('ops-refresh-icon');
+
+  function fmt(value, fallback) {
+    if (value === null || value === undefined || value === '') return fallback || '–';
+    return value;
+  }
+
+  function statusClass(status) {
+    return ['ok', 'warning', 'critical', 'unknown'].indexOf(status) >= 0 ? status : 'unknown';
+  }
+
+  function renderServices(serviceHealth) {
+    var list = document.getElementById('service-list');
+    var checkedAt = document.getElementById('svc-checked-at');
+    var upCount = document.getElementById('sum-critical-up');
+    var chips = document.getElementById('ops-status-chips');
+    if (checkedAt) checkedAt.textContent = fmt(serviceHealth.checked_at, '–');
+    if (upCount && serviceHealth.services) {
+      var critical = serviceHealth.services.filter(function(s) { return !!s.critical; });
+      var healthy = critical.filter(function(s) { return s.status === 'ok'; });
+      upCount.textContent = healthy.length + '/' + critical.length;
+    }
+    if (chips) {
+      var issues = serviceHealth.issues || [];
+      chips.innerHTML = ''
+        + '<span class="badge ' + (issues.length ? 'badge-danger' : 'badge-success') + '"><i class="fas fa-layer-group"></i>' + escapeHtml(serviceHealth.summary || 'Unknown') + '</span>'
+        + '<span class="badge ' + (serviceHealth.honeypot_log && serviceHealth.honeypot_log.exists ? 'badge-success' : 'badge-warning') + '"><i class="fas fa-file-waveform"></i>Honeypot log ' + (serviceHealth.honeypot_log && serviceHealth.honeypot_log.exists ? 'present' : 'missing') + '</span>'
+        + '<span class="badge ' + (serviceHealth.available ? 'badge-success' : 'badge-warning') + '"><i class="fas fa-cubes"></i>' + (serviceHealth.available ? 'Compose reachable' : 'Compose unavailable') + '</span>';
+    }
+    if (!list) return;
+    if (!serviceHealth.services || !serviceHealth.services.length) {
+      list.innerHTML = '<div class="empty-state">No runtime services available.</div>';
+      return;
+    }
+    list.innerHTML = serviceHealth.services.map(function(svc) {
+      return '<article class="service-row">'
+        + '<span class="service-dot ' + statusClass(svc.status) + '"></span>'
+        + '<div class="service-main"><strong>' + escapeHtml(svc.label || svc.service || 'Service') + '</strong><span>' + escapeHtml(svc.detail || 'No detail') + '</span></div>'
+        + '<div class="service-state">' + escapeHtml(fmt(svc.state, 'unknown')) + '</div>'
+        + '</article>';
+    }).join('');
+  }
+
+  function renderIngestion(ingestion) {
+    var list = document.getElementById('ingestion-list');
+    var events = document.getElementById('sum-honeypot-events');
+    var hint = document.getElementById('sum-honeypot-hint');
+    if (events) events.textContent = fmt(ingestion.honeypot_events, '0');
+    if (hint) hint.textContent = fmt(ingestion.honeypot_last_seen, 'No fresh timestamp in DB');
+    if (!list) return;
+    var rows = (ingestion.sources || []).map(function(row) {
+      return '<li><div><strong>' + escapeHtml(row.source || 'unknown') + '</strong><span>' + escapeHtml(fmt(row.last_seen, 'No timestamp captured')) + '</span></div><span class="mono-mini">' + escapeHtml(String(row.count || 0)) + '</span></li>';
+    });
+    rows.push(
+      '<li><div><strong>honeypot log file</strong><span>' + escapeHtml(fmt(ingestion.honeypot_log_path, 'not found')) + '</span></div><span class="mono-mini">' + escapeHtml(String(fmt(ingestion.honeypot_log_age_seconds, '–'))) + '</span></li>'
+    );
+    list.innerHTML = rows.join('');
+  }
+
+  function renderCountries(countries) {
+    var container = document.getElementById('country-stack');
+    if (!container) return;
+    if (!countries || !countries.length) {
+      container.innerHTML = '<div class="empty-state">No geographic data available.</div>';
+      return;
+    }
+    var max = countries[0].ip_count || 1;
+    container.innerHTML = countries.map(function(country) {
+      var width = Math.max(8, Math.round(((country.ip_count || 0) / max) * 100));
+      return '<div class="country-bar">'
+        + '<div class="country-bar-top"><strong>' + escapeHtml(country.country || 'Unknown') + '</strong><span class="mono-mini">' + escapeHtml(String(country.ip_count || 0)) + '</span></div>'
+        + '<div class="country-bar-track"><div class="country-bar-fill" style="width:' + width + '%"></div></div>'
+        + '</div>';
+    }).join('');
+  }
+
+  /* Every map colour is read from the theme tokens when a layer is styled, and
+     re-read on ds:theme-change. Only solid tokens are used: Leaflet writes the
+     value into an SVG stroke/fill attribute, where an rgba() token is a coin
+     flip across engines. Transparency comes from the opacity options instead. */
+  function token(name, fallback) {
+    var value = getComputedStyle(document.documentElement).getPropertyValue(name);
+    value = (value || '').trim();
+    return value || fallback;
+  }
+
+  function mapPalette() {
+    return {
+      land: token('--surface-raised', '#22262c'),
+      edge: token('--text-dim', '#9ba0a8'),
+      accent: token('--accent', '#7fa8d6'),
+      stroke: token('--bg', '#16181c'),
+      critical: token('--danger', '#c77b74'),
+      elevated: token('--warning', '#b89a65'),
+      watch: token('--info', '#7fbcc4'),
+      clean: token('--text-dim', '#9ba0a8')
+    };
+  }
+
+  /* Natural Earth spells a handful of countries differently from the GeoIP
+     provider. Only the differences are listed; an unmatched country simply
+     goes untinted and keeps its markers. */
+  var COUNTRY_ALIASES = {
+    'united states': 'United States of America',
+    'the netherlands': 'Netherlands',
+    'czechia': 'Czech Republic',
+    'russian federation': 'Russia',
+    'republic of korea': 'South Korea',
+    'tanzania': 'United Republic of Tanzania',
+    'serbia': 'Republic of Serbia',
+    'north macedonia': 'Macedonia',
+    'eswatini': 'Swaziland',
+    'united kingdom of great britain and northern ireland': 'United Kingdom'
+  };
+
+  function normalizeCountry(name) {
+    var key = String(name || '').trim().toLowerCase();
+    return COUNTRY_ALIASES[key] || String(name || '').trim();
+  }
+
+  /* Thresholds are anchored on the live decision threshold instead of a fixed
+     40/70 split: with the calibrated threshold well below that split, a fixed
+     scale painted almost every flagged source as clean. */
+  function severityBands(threshold) {
+    var base = Math.max(0, Math.min(95, Number(threshold) || 0));
+    var span = 100 - base;
+    return {
+      watch: base,
+      elevated: base + span * 0.35,
+      critical: base + span * 0.70
+    };
+  }
+
+  function severityOf(score, bands) {
+    var value = Number(score) || 0;
+    if (value >= bands.critical) return 'critical';
+    if (value >= bands.elevated) return 'elevated';
+    if (value >= bands.watch) return 'watch';
+    return 'clean';
+  }
+
+  /* Land is a low-opacity wash of the dim token rather than the raised-surface
+     token: the raised surface sits within a few points of the page background,
+     so continents were readable only by their border hairlines. A wash lifts
+     them in the dark theme and darkens them in the light one, from one rule. */
+  function landStyle() {
+    var palette = mapPalette();
+    return { color: palette.edge, weight: 0.6, opacity: 0.32, fillColor: palette.edge, fillOpacity: 0.13 };
+  }
+
+  function graticuleStyle() {
+    return { color: mapPalette().edge, weight: 0.5, opacity: 0.14, interactive: false };
+  }
+
+  /* A real graticule layer rather than a CSS grid: it pans and zooms with the
+     land instead of sliding under it. */
+  function graticuleGeoJSON() {
+    var features = [];
+    var lon, lat, line;
+    for (lon = -180; lon <= 180; lon += 30) {
+      line = [];
+      for (lat = -80; lat <= 84; lat += 4) line.push([lon, lat]);
+      features.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } });
+    }
+    for (lat = -60; lat <= 80; lat += 30) {
+      line = [];
+      for (lon = -180; lon <= 180; lon += 10) line.push([lon, lat]);
+      features.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } });
+    }
+    return { type: 'FeatureCollection', features: features };
+  }
+
+  function mapDegraded(mapEl) {
+    mapUnavailable = true;
+    if (mapEl) mapEl.innerHTML = '<div class="empty-state">' + (window.t || String)('Map unavailable. Country distribution remains available below.') + '</div>';
+    return false;
+  }
+
+  function initMap() {
+    if (map) return true;
+    var mapEl = document.getElementById('attack-map');
+    if (!mapEl || !window.L) return mapDegraded(mapEl);
+    try {
+      map = L.map('attack-map', {
+        zoomControl: false,
+        attributionControl: false,
+        minZoom: 2,
+        maxZoom: 6,
+        worldCopyJump: false,
+        // The page scrolls; hijacking the wheel over a 460px map is hostile.
+        scrollWheelZoom: false,
+        maxBounds: [[-65, -185], [85, 185]],
+        maxBoundsViscosity: 0.75
+      }).setView(MAP_HOME.center, MAP_HOME.zoom);
+      graticuleLayer = L.geoJSON(graticuleGeoJSON(), graticuleStyle()).addTo(map);
+      fetch('/static/vendor/geo/world-110m.geo.json')
+        .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function(gj) {
+          worldGeo = gj;
+          geoLayer = L.geoJSON(gj, { style: landStyle, interactive: false }).addTo(map);
+          geoLayer.bringToBack();
+          if (graticuleLayer) graticuleLayer.bringToBack();
+          if (lastMapData) renderChoropleth(lastMapData.points || []);
+        })
+        .catch(function() { /* degraded: markers over the themed ocean */ });
+      mapLayer = L.layerGroup().addTo(map);
+      return true;
+    } catch (err) {
+      return mapDegraded(mapEl);
+    }
+  }
+
+  /* Country tint = how many distinct sources it hosts. Volume lives here and
+     severity lives on the markers, so the two encodings never fight. */
+  function renderChoropleth(points) {
+    if (!map || !worldGeo) return;
+    if (choroplethLayer) { map.removeLayer(choroplethLayer); choroplethLayer = null; }
+    var counts = {};
+    var maxCount = 0;
+    points.forEach(function(point) {
+      var name = normalizeCountry(point.country);
+      if (!name || name.toLowerCase() === 'unknown') return;
+      counts[name] = (counts[name] || 0) + 1;
+      if (counts[name] > maxCount) maxCount = counts[name];
+    });
+    if (!maxCount) return;
+    var hits = worldGeo.features.filter(function(feature) {
+      return counts[(feature.properties || {}).name] > 0;
+    });
+    if (!hits.length) return;
+    var palette = mapPalette();
+    choroplethLayer = L.geoJSON({ type: 'FeatureCollection', features: hits }, {
+      interactive: false,
+      style: function(feature) {
+        var share = Math.sqrt((counts[feature.properties.name] || 0) / maxCount);
+        return {
+          color: palette.accent,
+          weight: 0.8,
+          opacity: 0.5,
+          fillColor: palette.accent,
+          fillOpacity: 0.12 + 0.26 * share
+        };
+      }
+    }).addTo(map);
+    if (mapLayer) mapLayer.eachLayer(function(layer) { layer.bringToFront(); });
+  }
+
+  function markerRadius(count, maxCount) {
+    // Square root, so the disc AREA tracks the volume: a linear radius let one
+    // noisy scanner swallow a continent.
+    var share = Math.sqrt(Math.max(1, Number(count) || 1) / Math.max(1, maxCount));
+    return 5 + 15 * share;
+  }
+
+  function pointPopup(point) {
+    var ip = String(point.ip || 'unknown');
+    var place = [fmt(point.city, ''), fmt(point.region, ''), fmt(point.country, 'Unknown')]
+      .filter(function(part) { return part; }).join(', ');
+    return '<div class="map-pop">'
+      + '<div class="map-pop-ip">' + escapeHtml(ip) + '</div>'
+      + '<div class="map-pop-geo">' + escapeHtml(place) + '</div>'
+      + '<dl class="map-pop-rows">'
+      + '<dt>' + (window.t || String)('Events') + '</dt><dd>' + escapeHtml(String(point.event_count || 0)) + '</dd>'
+      + '<dt>' + (window.t || String)('AI score') + '</dt><dd>' + escapeHtml(String(Math.round(Number(point.max_ai_score) || 0))) + '</dd>'
+      + '<dt>' + (window.t || String)('Network') + '</dt><dd>' + escapeHtml(fmt(point.org, 'unknown')) + '</dd>'
+      + '<dt>' + (window.t || String)('Last seen') + '</dt><dd>' + escapeHtml(fmt(point.last_seen, '–')) + '</dd>'
+      + '</dl>'
+      + '<a class="map-pop-link" href="/cti/attacker/' + encodeURIComponent(ip) + '">'
+      + (window.t || String)('Open attacker profile') + ' →</a>'
+      + '</div>';
+  }
+
+  function renderLegend(bands) {
+    var labels = {
+      'map-key-critical': (window.t || String)('Critical') + ' ≥' + Math.round(bands.critical),
+      'map-key-elevated': (window.t || String)('Elevated') + ' ≥' + Math.round(bands.elevated),
+      'map-key-watch': (window.t || String)('Watch') + ' ≥' + Math.round(bands.watch),
+      'map-key-clean': (window.t || String)('Below threshold')
+    };
+    Object.keys(labels).forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = labels[id];
+    });
+  }
+
+  function renderMapStats(points) {
+    var stats = document.getElementById('map-stats');
+    if (!stats) return;
+    var events = 0;
+    var countries = {};
+    points.forEach(function(point) {
+      events += Number(point.event_count) || 0;
+      var name = normalizeCountry(point.country);
+      if (name && name.toLowerCase() !== 'unknown') countries[name] = true;
+    });
+    var sources = document.getElementById('map-stat-sources');
+    var eventsEl = document.getElementById('map-stat-events');
+    var countriesEl = document.getElementById('map-stat-countries');
+    if (sources) sources.textContent = String(points.length);
+    if (eventsEl) eventsEl.textContent = String(events);
+    if (countriesEl) countriesEl.textContent = String(Object.keys(countries).length);
+    stats.hidden = !points.length;
+  }
+
+  function renderMapCoverage(data) {
+    var note = document.getElementById('map-coverage');
+    if (!note) return;
+    var asked = Number(data && data.window_hours) || 0;
+    var covered = Number(data && data.covered_hours);
+    // Only speak up when the gap is real. Retention trims a few minutes off
+    // any window, and a note that always shows is a note nobody reads.
+    if (!asked || !isFinite(covered) || covered >= asked * 0.95) {
+      note.hidden = true;
+      note.textContent = '';
+      return;
+    }
+    var label = covered >= 48 ? Math.round(covered / 24) + 'd' : Math.round(covered) + 'h';
+    note.textContent = 'retention limit: ' + label + ' of data';
+    note.title = 'detection_logs keeps 48h, so the longer windows return the same rows.';
+    note.hidden = false;
+  }
+
+  function renderAttackMap(data) {
+    lastMapData = data || {};
+    renderCountries(data.countries || []);
+    renderMapCoverage(data);
+    // Set the coverage note before this: it describes the window the data can
+    // serve, which stays true even when Leaflet never comes up.
+    if (mapUnavailable || !initMap()) return;
+    mapLayer.clearLayers();
+    var points = (data.points || []).filter(function(point) {
+      return point.lat !== null && point.lon !== null;
+    });
+    var bands = severityBands(data.ai_threshold);
+    renderLegend(bands);
+    renderMapStats(points);
+    renderChoropleth(points);
+    var emptyNote = document.getElementById('attack-map-empty');
+    if (emptyNote) emptyNote.hidden = !!points.length;
+    if (!points.length) return;
+
+    var palette = mapPalette();
+    var maxCount = points.reduce(function(acc, point) {
+      return Math.max(acc, Number(point.event_count) || 0);
+    }, 1);
+
+    points.forEach(function(point) {
+      var severity = severityOf(point.max_ai_score, bands);
+      var color = palette[severity];
+      var radius = markerRadius(point.event_count, maxCount);
+      // Halo then core: the halo carries the volume, the core stays legible
+      // even when a dozen sources sit on the same city.
+      var halo = L.circleMarker([point.lat, point.lon], {
+        radius: radius,
+        weight: 0,
+        fillColor: color,
+        fillOpacity: severity === 'clean' ? 0.10 : 0.18,
+        interactive: false,
+        className: severity === 'critical' ? 'map-halo-critical' : ''
+      });
+      var core = L.circleMarker([point.lat, point.lon], {
+        radius: Math.max(3, radius * 0.42),
+        weight: 1.4,
+        color: palette.stroke,
+        fillColor: color,
+        fillOpacity: severity === 'clean' ? 0.55 : 0.92
+      });
+      core.bindTooltip(
+        escapeHtml(String(point.ip || 'unknown')) + '  ·  ' + escapeHtml(String(point.event_count || 0)) + ' ev',
+        { direction: 'top', offset: [0, -4], className: 'map-tip', opacity: 1 }
+      );
+      core.bindPopup(pointPopup(point));
+      halo.addTo(mapLayer);
+      core.addTo(mapLayer);
+    });
+  }
+
+  function fitMapToSources() {
+    if (!map || !lastMapData) return;
+    var coords = (lastMapData.points || [])
+      .filter(function(point) { return point.lat !== null && point.lon !== null; })
+      .map(function(point) { return [point.lat, point.lon]; });
+    if (!coords.length) {
+      map.setView(MAP_HOME.center, MAP_HOME.zoom);
+      return;
+    }
+    map.fitBounds(L.latLngBounds(coords), { padding: [36, 36], maxZoom: 5 });
+  }
+
+  function restyleMap() {
+    if (!map) return;
+    if (geoLayer) geoLayer.setStyle(landStyle());
+    if (graticuleLayer) graticuleLayer.setStyle(graticuleStyle());
+    if (lastMapData) renderAttackMap(lastMapData);
+  }
+
+  function renderEvents(events) {
+    var body = document.getElementById('event-table-body');
+    if (!body) return;
+    if (!events || !events.length) {
+      body.innerHTML = '<tr><td colspan="5" class="empty-state">No events for the current filter.</td></tr>';
+      return;
+    }
+    body.innerHTML = events.map(function(ev) {
+      var signals = [];
+      if (ev.ai_tag) signals.push(ev.ai_tag);
+      if (ev.recon_pattern) signals.push(ev.recon_pattern);
+      if (ev.is_ai_detected) signals.push('ai_detected');
+      var requestLabel = [ev.method, ev.path].filter(Boolean).join(' ');
+      return '<tr>'
+        + '<td class="mono-mini">' + escapeHtml(fmt(ev.timestamp, '–')) + '</td>'
+        + '<td><span class="event-badge ' + (ev.is_ai_detected ? 'flag' : '') + '">' + escapeHtml(fmt(ev.source, 'unknown')) + '</span></td>'
+        + '<td class="mono-mini">' + escapeHtml(fmt(ev.src_ip, '–')) + '</td>'
+        + '<td><strong>' + escapeHtml(fmt(requestLabel, '–')) + '</strong><div class="text-dim mt-1">' + escapeHtml(fmt(ev.user_agent, 'No UA')) + '</div></td>'
+        + '<td>' + (signals.length ? signals.map(function(sig) { return '<span class="event-badge">' + escapeHtml(sig) + '</span>'; }).join(' ') : '<span class="null-value">' + window.NULL_GLYPH + '</span>') + '</td>'
+        + '</tr>';
+    }).join('');
+  }
+
+  function renderRuntimeLogs(events) {
+    var list = document.getElementById('runtime-list');
+    if (!list) return;
+    if (!events || !events.length) {
+      list.innerHTML = '<div class="empty-state">No runtime log line matches the current filter.</div>';
+      return;
+    }
+    list.innerHTML = events.map(function(ev) {
+      return '<article class="runtime-item">'
+        + '<div class="runtime-topline"><span>' + escapeHtml(fmt(ev.timestamp, ev.file || '–')) + '</span><span class="runtime-level ' + escapeHtml(String(ev.level || 'INFO')) + '">' + escapeHtml(fmt(ev.level, 'INFO')) + ' · ' + escapeHtml(fmt(ev.source, 'runtime')) + '</span></div>'
+        + '<p class="runtime-message">' + escapeHtml(fmt(ev.message, ev.raw || '')) + '</p>'
+        + '</article>';
+    }).join('');
+  }
+
+  function _setTile(id, value) {
+    if (value === null || value === undefined) return;
+    var el = document.getElementById(id);
+    if (el) el.textContent = value;
+  }
+
+  function refreshSnapshot() {
+    refreshIcon && refreshIcon.classList.add('fa-spin');
+    return fetch('/api/monitoring/snapshot')
+      .then(function(resp) { if (!resp.ok) throw new Error('HTTP ' + resp.status); return resp.json(); })
+      .then(function(data) {
+        snapshot.cpu_pct = data.cpu_pct;
+        snapshot.recent_count = data.recent_count;
+        snapshot.service_health = data.service_health;
+        snapshot.ingestion = data.ingestion;
+        var cpu = document.getElementById('sum-cpu');
+        var recent = document.getElementById('sum-recent');
+        if (cpu) cpu.textContent = data.cpu_pct + '%';
+        if (recent) recent.textContent = data.recent_count;
+        _setTile('sum-ram', data.ram_pct != null ? data.ram_pct + '%' : null);
+        if (data.ram_used_gb != null && data.ram_total_gb != null) {
+          _setTile('sum-ram-hint', data.ram_used_gb + ' / ' + data.ram_total_gb + ' GB');
+        }
+        _setTile('sum-disk', data.disk_pct != null ? data.disk_pct + '%' : null);
+        _setTile('sum-queue-overflow', data.queue_overflow_count);
+        _setTile('sum-log-drops', data.detection_log_drop_count);
+        _setTile('sum-retry-buffer', data.detection_retry_buffer_size);
+        renderServices(data.service_health || {});
+        renderIngestion(data.ingestion || {});
+      })
+      .catch(function(err) {
+        window.showToast && window.showToast('Snapshot refresh failed: ' + err.message, 'warning');
+      })
+      .finally(function() {
+        refreshIcon && refreshIcon.classList.remove('fa-spin');
+      });
+  }
+
+  function refreshAttackMap() {
+    var hours = document.getElementById('map-hours').value;
+    var source = document.getElementById('map-source').value;
+    var url = '/api/monitoring/attack-map?hours=' + encodeURIComponent(hours);
+    if (source) url += '&source=' + encodeURIComponent(source);
+    return fetch(url)
+      .then(function(resp) { if (!resp.ok) throw new Error('HTTP ' + resp.status); return resp.json(); })
+      .then(function(data) { snapshot.attack_map = data; renderAttackMap(data); })
+      .catch(function(err) {
+        window.showToast && window.showToast('Attack map refresh failed: ' + err.message, 'warning');
+      });
+  }
+
+  function refreshEvents() {
+    var q = document.getElementById('event-query').value.trim();
+    var source = document.getElementById('event-source').value;
+    var hours = document.getElementById('event-hours').value;
+    var url = '/api/monitoring/events?limit=60&hours=' + encodeURIComponent(hours);
+    if (q) url += '&q=' + encodeURIComponent(q);
+    if (source) url += '&source=' + encodeURIComponent(source);
+    return fetch(url)
+      .then(function(resp) { if (!resp.ok) throw new Error('HTTP ' + resp.status); return resp.json(); })
+      .then(function(data) { snapshot.events = data.events || []; renderEvents(snapshot.events); })
+      .catch(function(err) {
+        window.showToast && window.showToast('Event refresh failed: ' + err.message, 'warning');
+      });
+  }
+
+  function refreshRuntimeLogs() {
+    var q = document.getElementById('runtime-query').value.trim();
+    var source = document.getElementById('runtime-source').value;
+    var url = '/api/monitoring/runtime-logs?limit=80&source=' + encodeURIComponent(source || 'all');
+    if (q) url += '&q=' + encodeURIComponent(q);
+    return fetch(url)
+      .then(function(resp) { if (!resp.ok) throw new Error('HTTP ' + resp.status); return resp.json(); })
+      .then(function(data) { snapshot.runtime_logs = data.events || []; renderRuntimeLogs(snapshot.runtime_logs); })
+      .catch(function(err) {
+        window.showToast && window.showToast('Runtime log refresh failed: ' + err.message, 'warning');
+      });
+  }
+
+  function fullRefresh() {
+    return Promise.all([refreshSnapshot(), refreshAttackMap(), refreshEvents(), refreshRuntimeLogs()]);
+  }
+
+  // escapeHtml is defined globally in base.html <head>.
+
+  document.getElementById('ops-refresh').addEventListener('click', function() {
+    refreshSeconds = 1;
+  });
+  document.getElementById('event-apply').addEventListener('click', function() {
+    refreshEvents();
+  });
+  document.getElementById('runtime-source').addEventListener('change', refreshRuntimeLogs);
+  document.getElementById('runtime-query').addEventListener('change', refreshRuntimeLogs);
+  document.getElementById('map-hours').addEventListener('change', refreshAttackMap);
+  document.getElementById('map-source').addEventListener('change', refreshAttackMap);
+  document.getElementById('map-zoom-in').addEventListener('click', function() {
+    if (map) map.zoomIn();
+  });
+  document.getElementById('map-zoom-out').addEventListener('click', function() {
+    if (map) map.zoomOut();
+  });
+  document.getElementById('map-fit').addEventListener('click', fitMapToSources);
+  window.addEventListener('ds:theme-change', restyleMap);
+
+  renderServices(snapshot.service_health || {});
+  renderIngestion(snapshot.ingestion || {});
+  renderAttackMap(snapshot.attack_map || {});
+  renderEvents(snapshot.events || []);
+  renderRuntimeLogs(snapshot.runtime_logs || []);
+
+  setInterval(function() {
+    refreshSeconds -= 1;
+    if (countdownEl) countdownEl.textContent = String(refreshSeconds);
+    if (refreshSeconds <= 0) {
+      fullRefresh();
+      refreshSeconds = 15;
+      if (countdownEl) countdownEl.textContent = String(refreshSeconds);
+    }
+  }, 1000);
+})();
+</script>
+{% endblock %}

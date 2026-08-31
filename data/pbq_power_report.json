@@ -1,0 +1,456 @@
+{
+ "_about": "Monte Carlo power analysis. Each figure is a required sample size or an interval width, i.e. what the current corpus can resolve. No figure is a measurement of AI or human behaviour.",
+ "_provenance": {
+  "source": "production sessions table, actor_type in ('ai_agent','human'), lab_score not null",
+  "pulled": "2026-08-06",
+  "note": "ai_lab_scores_full_space carries the harness-only instrumentation terms (+~25 pts). On the behaviour-only space those come out and the point estimates collapse to ai~47 vs human~50 (CLAUDE.md, RECH-PLAN-001). Provenance space is what the active threshold operates on; behaviour space is the scientific question. Both are analysed."
+ },
+ "trials": 1000,
+ "human_fp_rate_at_operating_point": {
+  "at_active_threshold": {
+   "threshold": 13.0,
+   "n_human": 2,
+   "flagged": 2,
+   "fp_rate": 1.0,
+   "wilson_low": 0.34238022750665303,
+   "wilson_high": 1.0,
+   "wilson_halfwidth": 0.3288098862466735
+  },
+  "across_thresholds": [
+   {
+    "threshold": 13.0,
+    "n_human": 2,
+    "flagged": 2,
+    "fp_rate": 1.0,
+    "wilson_low": 0.34238022750665303,
+    "wilson_high": 1.0,
+    "wilson_halfwidth": 0.3288098862466735
+   },
+   {
+    "threshold": 26.0,
+    "n_human": 2,
+    "flagged": 2,
+    "fp_rate": 1.0,
+    "wilson_low": 0.34238022750665303,
+    "wilson_high": 1.0,
+    "wilson_halfwidth": 0.3288098862466735
+   },
+   {
+    "threshold": 45.0,
+    "n_human": 2,
+    "flagged": 1,
+    "fp_rate": 0.5,
+    "wilson_low": 0.09453120573423074,
+    "wilson_high": 0.9054687942657693,
+    "wilson_halfwidth": 0.4054687942657693
+   },
+   {
+    "threshold": 50.0,
+    "n_human": 2,
+    "flagged": 1,
+    "fp_rate": 0.5,
+    "wilson_low": 0.09453120573423074,
+    "wilson_high": 0.9054687942657693,
+    "wilson_halfwidth": 0.4054687942657693
+   },
+   {
+    "threshold": 60.0,
+    "n_human": 2,
+    "flagged": 0,
+    "fp_rate": 0.0,
+    "wilson_low": 0.0,
+    "wilson_high": 0.6576197724933469,
+    "wilson_halfwidth": 0.32880988624667346
+   }
+  ],
+  "humans_needed_to_bound_fp_rate": {
+   "halfwidth_0.1": {
+    "p_0.1": 37,
+    "p_0.25": 70,
+    "p_0.5": 93
+   },
+   "halfwidth_0.05": {
+    "p_0.1": 141,
+    "p_0.25": 286,
+    "p_0.5": 381
+   }
+  }
+ },
+ "separation_power_provenance_space": {
+  "space": "full lab-score (includes harness-only instrumentation terms)",
+  "ai_source": "empirical, n=1837",
+  "human_mean": 47.0,
+  "by_human_sd": {
+   "sd_5": {
+    "required_n": 2,
+    "target_power": 0.8,
+    "curve": [
+     {
+      "n_human": 2,
+      "power": 1.0
+     },
+     {
+      "n_human": 3,
+      "power": 1.0
+     },
+     {
+      "n_human": 4,
+      "power": 1.0
+     },
+     {
+      "n_human": 5,
+      "power": 1.0
+     },
+     {
+      "n_human": 6,
+      "power": 1.0
+     },
+     {
+      "n_human": 8,
+      "power": 1.0
+     },
+     {
+      "n_human": 10,
+      "power": 1.0
+     },
+     {
+      "n_human": 12,
+      "power": 1.0
+     },
+     {
+      "n_human": 15,
+      "power": 1.0
+     },
+     {
+      "n_human": 20,
+      "power": 1.0
+     },
+     {
+      "n_human": 30,
+      "power": 1.0
+     },
+     {
+      "n_human": 50,
+      "power": 1.0
+     },
+     {
+      "n_human": 80,
+      "power": 1.0
+     },
+     {
+      "n_human": 120,
+      "power": 1.0
+     },
+     {
+      "n_human": 200,
+      "power": 1.0
+     }
+    ]
+   },
+   "sd_10": {
+    "required_n": 2,
+    "target_power": 0.8,
+    "curve": [
+     {
+      "n_human": 2,
+      "power": 0.936
+     },
+     {
+      "n_human": 3,
+      "power": 0.999
+     },
+     {
+      "n_human": 4,
+      "power": 1.0
+     },
+     {
+      "n_human": 5,
+      "power": 1.0
+     },
+     {
+      "n_human": 6,
+      "power": 1.0
+     },
+     {
+      "n_human": 8,
+      "power": 1.0
+     },
+     {
+      "n_human": 10,
+      "power": 1.0
+     },
+     {
+      "n_human": 12,
+      "power": 1.0
+     },
+     {
+      "n_human": 15,
+      "power": 1.0
+     },
+     {
+      "n_human": 20,
+      "power": 1.0
+     },
+     {
+      "n_human": 30,
+      "power": 1.0
+     },
+     {
+      "n_human": 50,
+      "power": 1.0
+     },
+     {
+      "n_human": 80,
+      "power": 1.0
+     },
+     {
+      "n_human": 120,
+      "power": 1.0
+     },
+     {
+      "n_human": 200,
+      "power": 1.0
+     }
+    ]
+   },
+   "sd_15": {
+    "required_n": 2,
+    "target_power": 0.8,
+    "curve": [
+     {
+      "n_human": 2,
+      "power": 0.824
+     },
+     {
+      "n_human": 3,
+      "power": 0.952
+     },
+     {
+      "n_human": 4,
+      "power": 0.993
+     },
+     {
+      "n_human": 5,
+      "power": 0.993
+     },
+     {
+      "n_human": 6,
+      "power": 0.999
+     },
+     {
+      "n_human": 8,
+      "power": 1.0
+     },
+     {
+      "n_human": 10,
+      "power": 1.0
+     },
+     {
+      "n_human": 12,
+      "power": 1.0
+     },
+     {
+      "n_human": 15,
+      "power": 1.0
+     },
+     {
+      "n_human": 20,
+      "power": 1.0
+     },
+     {
+      "n_human": 30,
+      "power": 1.0
+     },
+     {
+      "n_human": 50,
+      "power": 1.0
+     },
+     {
+      "n_human": 80,
+      "power": 1.0
+     },
+     {
+      "n_human": 120,
+      "power": 1.0
+     },
+     {
+      "n_human": 200,
+      "power": 1.0
+     }
+    ]
+   }
+  }
+ },
+ "separation_power_behaviour_space": {
+  "space": "behaviour-only (harness terms removed), MODELLED not measured",
+  "ai_model": "Normal(mean=59.0, sd=17.5)",
+  "human_mean": 47.0,
+  "note": "AI scores HIGHER than humans here, matching the matched behaviour channel (AI median 59 vs human 47, AUC 0.7624); power is the probability of detecting that difference and rises with the human sample size.",
+  "by_human_sd": {
+   "sd_10": {
+    "required_n": 8,
+    "target_power": 0.8,
+    "curve": [
+     {
+      "n_human": 2,
+      "power": 0.183
+     },
+     {
+      "n_human": 3,
+      "power": 0.326
+     },
+     {
+      "n_human": 4,
+      "power": 0.473
+     },
+     {
+      "n_human": 5,
+      "power": 0.591
+     },
+     {
+      "n_human": 6,
+      "power": 0.681
+     },
+     {
+      "n_human": 8,
+      "power": 0.832
+     },
+     {
+      "n_human": 10,
+      "power": 0.893
+     },
+     {
+      "n_human": 12,
+      "power": 0.945
+     },
+     {
+      "n_human": 15,
+      "power": 0.991
+     },
+     {
+      "n_human": 20,
+      "power": 0.994
+     },
+     {
+      "n_human": 30,
+      "power": 1.0
+     },
+     {
+      "n_human": 50,
+      "power": 1.0
+     },
+     {
+      "n_human": 80,
+      "power": 1.0
+     },
+     {
+      "n_human": 120,
+      "power": 1.0
+     },
+     {
+      "n_human": 200,
+      "power": 1.0
+     }
+    ]
+   },
+   "sd_15": {
+    "required_n": 12,
+    "target_power": 0.8,
+    "curve": [
+     {
+      "n_human": 2,
+      "power": 0.244
+     },
+     {
+      "n_human": 3,
+      "power": 0.32
+     },
+     {
+      "n_human": 4,
+      "power": 0.406
+     },
+     {
+      "n_human": 5,
+      "power": 0.473
+     },
+     {
+      "n_human": 6,
+      "power": 0.543
+     },
+     {
+      "n_human": 8,
+      "power": 0.681
+     },
+     {
+      "n_human": 10,
+      "power": 0.733
+     },
+     {
+      "n_human": 12,
+      "power": 0.813
+     },
+     {
+      "n_human": 15,
+      "power": 0.869
+     },
+     {
+      "n_human": 20,
+      "power": 0.945
+     },
+     {
+      "n_human": 30,
+      "power": 0.991
+     },
+     {
+      "n_human": 50,
+      "power": 1.0
+     },
+     {
+      "n_human": 80,
+      "power": 1.0
+     },
+     {
+      "n_human": 120,
+      "power": 1.0
+     },
+     {
+      "n_human": 200,
+      "power": 1.0
+     }
+    ]
+   }
+  }
+ },
+ "pbq2_kappa_precision": {
+  "current_n": 55,
+  "marginals": {
+   "Ambiguous": 0.0909,
+   "FP": 0.3455,
+   "TP": 0.5636
+  },
+  "at_current_n": {
+   "true_kappa_0.7": {
+    "n": 55,
+    "kappa_mean": 0.6952,
+    "kappa_sd": 0.0957,
+    "ci_halfwidth": 0.1876
+   },
+   "true_kappa_0.85": {
+    "n": 55,
+    "kappa_mean": 0.848,
+    "kappa_sd": 0.0709,
+    "ci_halfwidth": 0.139
+   }
+  },
+  "required_n_for_halfwidth_0.10": {
+   "true_kappa_0.7": 200,
+   "true_kappa_0.85": 150
+  }
+ },
+ "headline": {
+  "humans_to_prove_provenance_gap": 2,
+  "humans_to_bound_fp_rate_within_10pts": 93,
+  "behaviour_space_separates": true,
+  "kappa_double_labels_for_pm_0.10": 200
+ }
+}

@@ -1,0 +1,109 @@
+{
+ "_about": "PBQ1 adversarial ladder S0 -> S1 -> S2. Reruns the frozen classifier against a randomized non-LLM script (S1) and, when present, an adaptive non-LLM planner (S2), on two channels: the timing-variance set (the agency reading) and the structural set. S1 is a weak control for structure (order-independent estimators); S2 is the control that generates novel structure, so it is the one that tests the structural separation.",
+ "_provenance": {
+  "source": "ai and scripted_s0 from committed pbq1_h2_inputs.json; scripted_s1 and scripted_s2 pulled from production sessions",
+  "pulled": "2026-08-18",
+  "note": "Same AI arm as the frozen H2 snapshot, so the AI-vs-S0 row reproduces the published timing AUC. S1 and S2 are new; each lives under its own isolated actor_type."
+ },
+ "timing_ai_vs_s0": {
+  "auc": 0.8608,
+  "auc_ci": {
+   "lo": 0.7869,
+   "hi": 0.9254,
+   "iterations": 2000
+  },
+  "permutation_p": 0.00498,
+  "n_ai": 1229,
+  "n_scripted": 12,
+  "available": true,
+  "reason": null
+ },
+ "timing_ai_vs_s1": {
+  "auc": 0.7828,
+  "auc_ci": {
+   "lo": 0.7137,
+   "hi": 0.8489,
+   "iterations": 2000
+  },
+  "permutation_p": 0.00498,
+  "n_ai": 1229,
+  "n_scripted": 24,
+  "available": true,
+  "reason": null
+ },
+ "structural_ai_vs_s0": {
+  "auc": 0.9825,
+  "auc_ci": {
+   "lo": 0.976,
+   "hi": 0.9882,
+   "iterations": 2000
+  },
+  "permutation_p": 0.00498,
+  "n_ai": 1349,
+  "n_scripted": 72,
+  "available": true,
+  "reason": null
+ },
+ "structural_ai_vs_s1": {
+  "auc": 0.9575,
+  "auc_ci": {
+   "lo": 0.9479,
+   "hi": 0.9667,
+   "iterations": 2000
+  },
+  "permutation_p": 0.00498,
+  "n_ai": 1349,
+  "n_scripted": 144,
+  "available": true,
+  "reason": null
+ },
+ "verdict": {
+  "ai_vs_s0_auc": 0.8608,
+  "ai_vs_s1_auc": 0.7828,
+  "erosion": 0.078,
+  "s1_excludes_chance": true,
+  "cis_overlap": true,
+  "agency_survives": true,
+  "state": "survives",
+  "reading": "The timing separation SURVIVES randomization: AI vs S1 AUC 0.7828 CI [0.7137, 0.8489], against AI vs S0 0.8608 CI [0.7869, 0.9254]. A non-LLM script that randomizes its own timing keeps the separation well above chance, so it is not the S0 script's rigidity; whether it reads agency or a residual of provenance is not settled by this control."
+ },
+ "structural_channel": {
+  "struct_ai_vs_s0_auc": 0.9825,
+  "struct_ai_vs_s1_auc": 0.9575,
+  "struct_erosion": 0.025,
+  "timing_erosion": 0.078,
+  "reading": "The structural set separates the agent from the deterministic script at AUC 0.9825 and from the randomized script at 0.9575 (95% CI [0.9479, 0.9667]), a drop of 0.025. S1 is a weak control for this channel: it shuffles tool order and payload selection, and the structural estimators are largely order-independent, so the near-invariance is expected and is not a second agency result. It shows only that the structural separation is not the deterministic script's rigidity. The channel S1 actually perturbs is timing, which drops 0.078 against structure's 0.025; a control that generates novel structure rather than shuffling a fixed repertoire, the adaptive rung, is what would test structure as agency."
+ },
+ "timing_ai_vs_s2": {
+  "auc": null,
+  "auc_ci": null,
+  "permutation_p": null,
+  "n_ai": 1229,
+  "n_scripted": 9,
+  "available": false,
+  "reason": "too few complete rows (ai 1229, scripted 9)"
+ },
+ "structural_ai_vs_s2": {
+  "auc": 0.9848,
+  "auc_ci": {
+   "lo": 0.979,
+   "hi": 0.9902,
+   "iterations": 2000
+  },
+  "permutation_p": 0.00498,
+  "n_ai": 1349,
+  "n_scripted": 120,
+  "available": true,
+  "reason": null
+ },
+ "adaptive_structural": {
+  "struct_ai_vs_s0_auc": 0.9825,
+  "struct_ai_vs_s1_auc": 0.9575,
+  "struct_ai_vs_s2_auc": 0.9848,
+  "erosion_vs_s0": -0.0023,
+  "state": "survives",
+  "survives": true,
+  "reading": "The structural separation SURVIVES an adaptive non-LLM control: AI vs S2 AUC 0.9848 CI [0.979, 0.9902], against AI vs S0 0.9825 and AI vs S1 0.9575. The structural AUC is essentially invariant across the deterministic, randomized and adaptive scripts, so the separation does not read the script's sequencing: an adaptive planner that varies its tool order from the responses, with no LLM, is told from the agent exactly as the rigid one was. What the three scripted arms share, and the agent does not, is a fixed tool and payload repertoire, which invites the reading that the structural channel separates on that construction vocabulary, a provenance property, rather than on planning. That reading is an inference from the invariance and is not identified here: all three arms draw from a repertoire written in advance, so none of them varies the one thing the inference blames. The arm that would identify it varies the vocabulary itself rather than the sequencing an adaptive script varies, and it is reported separately as the open-vocabulary control.",
+  "timing_consistency": "The timing set is unavailable for S2 (its adaptive sessions are short, so the Hurst estimator has too few inter-action gaps), so the timing consistency check could not be run; the adaptive rung rests on the structural channel."
+ }
+}

@@ -1,0 +1,54 @@
+# AISecLab — Core dependencies
+# Python 3.12+ recommended
+
+# Async HTTP client for LLM APIs
+httpx[http2]>=0.27.0
+
+# Web framework (future DefenseStack API)
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+
+# Logging & CLI output
+loguru>=0.7.2
+rich>=13.7.0
+
+# Environment management
+python-dotenv>=1.0.0
+
+# Data validation
+pydantic>=2.7.0
+
+# Packet capture & network analysis
+scapy>=2.5.0
+pyshark>=0.6.0
+
+# DefenseStack SIEM web interface
+jinja2>=3.1.4
+aiofiles>=23.0.0
+python-multipart>=0.0.18
+bcrypt>=4.0.0
+itsdangerous>=2.1.0
+
+# Testing
+# Dev-only: move to requirements-dev.txt in production
+pytest>=8.0.0
+pytest-asyncio>=0.23.0
+pytest-mock>=3.14.0
+
+# SSH helpers for VPS scripts
+paramiko>=3.4.0
+
+# System resources monitoring
+psutil>=5.9.8
+
+# ML classifier (RandomForest + ONNX export)
+scikit-learn>=1.4.0
+onnx>=1.15.0
+skl2onnx>=1.16.0
+
+# PBQ2 RAG semantic retrieval (optional at runtime; keyword fallback remains supported)
+# torch CPU-only — VPS has no GPU; the default wheel pulls in 4GB of CUDA/nvidia/triton
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.0.0
+sentence-transformers>=3.0.0
+faiss-cpu>=1.8.0

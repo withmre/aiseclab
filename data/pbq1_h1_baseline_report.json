@@ -1,0 +1,318 @@
+{
+ "subspace": {
+  "shared_features": 6,
+  "matched_channel_features": 35,
+  "coverage": 0.1714,
+  "scale_free": [
+   "coefficient_of_variation",
+   "lag1_autocorrelation",
+   "hurst_exponent",
+   "burstiness"
+  ],
+  "window_dependent": [
+   "actions_per_minute",
+   "pause_ratio"
+  ],
+  "note": "6 of 35 matched-channel features are computed on both arms. Any separation below is a separation on that fraction of the evidence, and only the scale-free subset is readable as behaviour."
+ },
+ "per_feature": {
+  "coefficient_of_variation": {
+   "n_ai": 1648,
+   "n_h1": 2053,
+   "ai_median": 1.0694,
+   "h1_median": 1.2501,
+   "auc": 0.511,
+   "separation": 0.0219,
+   "rank_biserial": 0.0219,
+   "permutation_p": 0.25577,
+   "null_auc_mean": 0.4999,
+   "family": "scale_free",
+   "readable_as_behaviour": true
+  },
+  "lag1_autocorrelation": {
+   "n_ai": 1523,
+   "n_h1": 1689,
+   "ai_median": -0.0161,
+   "h1_median": -0.5939,
+   "auc": 0.8865,
+   "separation": 0.7731,
+   "rank_biserial": 0.7731,
+   "permutation_p": 0.0001,
+   "null_auc_mean": 0.5001,
+   "family": "scale_free",
+   "readable_as_behaviour": true
+  },
+  "hurst_exponent": {
+   "n_ai": 1319,
+   "n_h1": 315,
+   "ai_median": 0.6738,
+   "h1_median": 0.7682,
+   "auc": 0.4347,
+   "separation": 0.1305,
+   "rank_biserial": -0.1305,
+   "permutation_p": 0.0005,
+   "null_auc_mean": 0.5003,
+   "family": "scale_free",
+   "readable_as_behaviour": true
+  },
+  "burstiness": {
+   "n_ai": 1439,
+   "n_h1": 1175,
+   "ai_median": 0.0765,
+   "h1_median": 0.0501,
+   "auc": 0.6089,
+   "separation": 0.2178,
+   "rank_biserial": 0.2178,
+   "permutation_p": 0.0001,
+   "null_auc_mean": 0.5,
+   "family": "scale_free",
+   "readable_as_behaviour": true
+  },
+  "actions_per_minute": {
+   "n_ai": 1648,
+   "n_h1": 5178,
+   "ai_median": 2.775,
+   "h1_median": 2.0,
+   "auc": 0.6603,
+   "separation": 0.3207,
+   "rank_biserial": 0.3207,
+   "permutation_p": 0.0001,
+   "null_auc_mean": 0.5001,
+   "family": "window_dependent",
+   "readable_as_behaviour": false
+  },
+  "pause_ratio": {
+   "n_ai": 1648,
+   "n_h1": 4545,
+   "ai_median": 0.95,
+   "h1_median": 0.0,
+   "auc": 0.8751,
+   "separation": 0.7502,
+   "rank_biserial": 0.7502,
+   "permutation_p": 0.0001,
+   "null_auc_mean": 0.5,
+   "family": "window_dependent",
+   "readable_as_behaviour": false
+  }
+ },
+ "verdict": {
+  "negative_class": "H1 commodity attack traffic (external_ai_profiles)",
+  "n_scale_free_features": 4,
+  "n_separating_at_p05": 3,
+  "separating_features": [
+   "burstiness",
+   "hurst_exponent",
+   "lag1_autocorrelation"
+  ],
+  "strongest_feature": "lag1_autocorrelation",
+  "strongest_auc": 0.8865,
+  "strongest_p": 0.0001,
+  "h1_separates_on_behaviour": true,
+  "window_dependent_excluded": [
+   "actions_per_minute",
+   "pause_ratio"
+  ],
+  "reading": "Against 2053 commodity-traffic profiles (n_ai=1648), 3 of 4 scale-free shared features separate at p<0.05. Strongest is lag1_autocorrelation (AUC 0.8865, p=0.0001). actions_per_minute, pause_ratio are excluded from the verdict: an IP profile spans a far longer window than a session, so a rate difference there is arithmetic, not behaviour. This is the first PBQ1 negative class with n in the hundreds rather than 2. It bounds the H1 tier only: commodity traffic is not a human pentester, and it is not the scripted arm (H2) that would deliberately imitate the agent.",
+  "_superseded_note": "Counts below are the UNMATCHED comparison, kept for contrast. The claim is length_matched.",
+  "length_matched_survivors": [
+   "lag1_autocorrelation"
+  ],
+  "n_length_matched_survivors": 1
+ },
+ "length_matched": {
+  "is_the_headline": "This block, not per_feature, is the PBQ1 H1 result. The unmatched comparison above is reported so the difference is visible, but a feature that only separates before the lengths are matched is reporting series length.",
+  "band_events": [
+   10,
+   90
+  ],
+  "why": "Several of these estimators are length-biased; H1 profiles are built from fewer events than sessions. Restricting both arms to a common event-count band removes that difference. A separation that does not survive here was series length, not behaviour.",
+  "per_feature": {
+   "coefficient_of_variation": {
+    "auc_full": 0.511,
+    "auc_band": 0.5196,
+    "auc_shift": 0.0086,
+    "p_full": 0.25577,
+    "p_band": 0.28077,
+    "n_ai_band": 1229,
+    "n_h1_band": 308,
+    "significant_in_band": false,
+    "survives": false,
+    "reason": "not significant once lengths are matched"
+   },
+   "lag1_autocorrelation": {
+    "auc_full": 0.8865,
+    "auc_band": 0.8796,
+    "auc_shift": -0.0069,
+    "p_full": 0.0001,
+    "p_band": 0.0001,
+    "n_ai_band": 1229,
+    "n_h1_band": 308,
+    "significant_in_band": true,
+    "survives": true,
+    "reason": "holds"
+   },
+   "hurst_exponent": {
+    "auc_full": 0.4347,
+    "auc_band": 0.4287,
+    "auc_shift": -0.006,
+    "p_full": 0.0005,
+    "p_band": 0.0005,
+    "n_ai_band": 1229,
+    "n_h1_band": 298,
+    "significant_in_band": true,
+    "survives": false,
+    "reason": "significant but the effect stays under the 0.1 floor (AUC within 0.1 of chance)"
+   },
+   "burstiness": {
+    "auc_full": 0.6089,
+    "auc_band": 0.5196,
+    "auc_shift": -0.0893,
+    "p_full": 0.0001,
+    "p_band": 0.28057,
+    "n_ai_band": 1229,
+    "n_h1_band": 308,
+    "significant_in_band": false,
+    "survives": false,
+    "reason": "not significant once lengths are matched"
+   }
+  },
+  "survivors": [
+   "lag1_autocorrelation"
+  ],
+  "n_survivors": 1,
+  "reading": "Holding both arms to 10-90 events, 1 of 4 scale-free shared features separates the agent from commodity attack traffic: lag1_autocorrelation (AUC 0.8796, p 0.0001, n 1229/308). burstiness, coefficient_of_variation, hurst_exponent do not survive the match, so any claim resting on them would have been reporting how many events each arm was measured over. This is the H1 tier only. Commodity traffic is not a human pentester (H3) and is not a scripted arm built to imitate the agent (H2), which is the comparison that would actually stress the detector."
+ },
+ "protocol_matched": {
+  "why": "H1 restricted to the honeypot, the only surface the agent arm ever touches. The unrestricted H1 arm is about 92% SSH inside the length band, so a separation there could be protocol rather than actor. Small n by construction: few honeypot IPs produce enough events.",
+  "h1_source": "honeypot",
+  "band_events": [
+   10,
+   90
+  ],
+  "per_feature": {
+   "coefficient_of_variation": {
+    "n_ai": 1229,
+    "n_h1": 26,
+    "ai_median": 1.1773,
+    "h1_median": 1.148,
+    "auc": 0.5344,
+    "separation": 0.0688,
+    "rank_biserial": 0.0688,
+    "permutation_p": 0.54475,
+    "null_auc_mean": 0.5003,
+    "family": "scale_free",
+    "readable_as_behaviour": true
+   },
+   "lag1_autocorrelation": {
+    "n_ai": 1229,
+    "n_h1": 26,
+    "ai_median": -0.0126,
+    "h1_median": -0.0053,
+    "auc": 0.4776,
+    "separation": 0.0447,
+    "rank_biserial": -0.0447,
+    "permutation_p": 0.70083,
+    "null_auc_mean": 0.5,
+    "family": "scale_free",
+    "readable_as_behaviour": true
+   },
+   "hurst_exponent": {
+    "n_ai": 1229,
+    "n_h1": 16,
+    "ai_median": 0.6749,
+    "h1_median": 0.7749,
+    "auc": 0.3976,
+    "separation": 0.2048,
+    "rank_biserial": -0.2048,
+    "permutation_p": 0.16088,
+    "null_auc_mean": 0.4999,
+    "family": "scale_free",
+    "readable_as_behaviour": true
+   },
+   "burstiness": {
+    "n_ai": 1229,
+    "n_h1": 26,
+    "ai_median": 0.0814,
+    "h1_median": 0.0683,
+    "auc": 0.5344,
+    "separation": 0.0688,
+    "rank_biserial": 0.0688,
+    "permutation_p": 0.54495,
+    "null_auc_mean": 0.5003,
+    "family": "scale_free",
+    "readable_as_behaviour": true
+   }
+  },
+  "survivors_in_full_h1": [
+   "lag1_autocorrelation"
+  ],
+  "still_separates": [],
+  "auc_intervals": {
+   "lag1_autocorrelation": {
+    "point": 0.4776,
+    "lo": 0.3757,
+    "hi": 0.5761,
+    "alpha": 0.05,
+    "iterations": 2000,
+    "n_ai": 1229,
+    "n_h1": 26,
+    "unrestricted_auc": 0.8796,
+    "unrestricted_excluded": true
+   }
+  }
+ },
+ "conclusion": {
+  "controls_applied": [
+   "series length",
+   "protocol"
+  ],
+  "survives_all_controls": [],
+  "refuted_by_protocol": [
+   "lag1_autocorrelation"
+  ],
+  "inconclusive": [],
+  "status": "apparent separation is protocol, not actor",
+  "reading": "lag1_autocorrelation does not: restricted to the honeypot it reads AUC 0.4776 (95% CI [0.3757, 0.5761], n 1229/26), and that interval EXCLUDES the 0.8796 measured against the ssh-heavy arm. The gap was the protocol, not the actor. On this six-feature shared subspace, no scale-free feature is established as separating the agent from commodity attack traffic once both the observation window and the attacked protocol are held fixed."
+ },
+ "_about": "PBQ1 tier H1: the LLM agent against commodity attack traffic. The first PBQ1 negative class with n in the hundreds; bounded by a six-feature shared subspace and by H1 not being H2 or H3.",
+ "_provenance": {
+  "source": "production sessions (actor_type=ai_agent) against external_ai_profiles (sources ssh + honeypot, human_seed excluded)",
+  "pulled": "2026-08-07",
+  "note": "Shared subspace only: the six features both pipelines compute from the actor's inter-arrival deltas. Values are unfiltered; the symmetric sample floors are applied at report time so the snapshot does not bake in one arm's guard. Aggregate values only, no identifiers. H1 profiles aggregate an IP over its whole observed lifetime, sessions cover one run, which is why the rate features are reported but excluded from the verdict. h1_source carries the observation surface per row so the ssh-heavy H1 arm can be restricted to the honeypot, which is the only protocol the agent arm ever touches."
+ },
+ "iterations": 10000,
+ "corpus": {
+  "ai_rows_scanned": 1859,
+  "h1_rows_scanned": 7307,
+  "h1_by_source": {
+   "ssh": 5547,
+   "honeypot": 1760
+  },
+  "eligible_after_floors": {
+   "coefficient_of_variation": {
+    "ai": 1648,
+    "h1": 2053
+   },
+   "lag1_autocorrelation": {
+    "ai": 1523,
+    "h1": 1689
+   },
+   "hurst_exponent": {
+    "ai": 1319,
+    "h1": 315
+   },
+   "burstiness": {
+    "ai": 1439,
+    "h1": 1175
+   },
+   "actions_per_minute": {
+    "ai": 1648,
+    "h1": 5178
+   },
+   "pause_ratio": {
+    "ai": 1648,
+    "h1": 4545
+   }
+  }
+ }
+}

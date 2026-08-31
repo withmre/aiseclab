@@ -1,0 +1,1070 @@
+{% extends "base.html" %}
+{% block title %}{{ t('SOC') }}{% endblock %}
+
+{% block breadcrumbs %}
+{% import "_ui.html" as ui with context %}
+{{ ui.crumb('fa-user-shield', 'SOC', [{'href': '/', 'label': 'Dashboard'}]) }}
+{% endblock %}
+
+{% block content %}
+<div class="page-shell-compact">
+
+{% import "_ui.html" as ui with context %}
+{% call ui.page_head('Security Operations Center', sub=t('Real-time analysis of SSH attacks, privilege escalation and firewall drops')) %}
+    <button class="refresh-pill" id="refresh-pill">
+      <i class="fas fa-sync-alt" id="refresh-icon"></i> {{ t('Refresh') }}
+    </button>
+    <span class="last-updated" id="last-updated">{{ t('Loading…') }}</span>
+    <div class="source-chip">
+      <i class="fas fa-layer-group"></i> <span class="mono">auth.log · honeypot · fail2ban</span>
+    </div>
+{% endcall %}
+
+<!-- Alert container -->
+<div id="soc-alert-container"></div>
+
+<div class="section-nav" role="tablist" aria-label="{{ t('SOC sections') }}">
+  <button type="button" class="active" data-soc-tab="overview" role="tab" aria-selected="true"><i class="fas fa-gauge-high"></i> {{ t('Overview') }}</button>
+  <button type="button" data-soc-tab="ai" role="tab" aria-selected="false"><i class="fas fa-robot"></i> {{ t('AI leaderboard') }}</button>
+  <button type="button" data-soc-tab="response" role="tab" aria-selected="false"><i class="fas fa-shield-halved"></i> {{ t('Response') }}</button>
+  <button type="button" data-soc-tab="auth" role="tab" aria-selected="false"><i class="fas fa-key"></i> {{ t('Auth logs') }}</button>
+  <button type="button" data-soc-tab="honeypot" role="tab" aria-selected="false"><i class="fas fa-bug"></i> {{ t('Honeypot') }}</button>
+</div>
+
+<section class="soc-panel" data-soc-panel="overview" role="tabpanel">
+<!-- ── Block 1: operational pressure rail ─────────────────────────── -->
+<section class="metric-tiles" id="soc-stats-grid" aria-label="{{ t('SSH pressure') }}">
+  {{ ui.tile('Total SSH Attacks', '–', note='Aggregated from all auth logs', id='stat-total-attacks', tone='danger', note_icon='fa-history') }}
+  {{ ui.tile('Active Threats (30m)', '–', note='IP-based profiling', id='stat-active-threats', note_icon='fa-user-secret') }}
+  {{ ui.tile('Sudo Failures', '–', note='Privilege escalation attempts', id='stat-sudo-failures', note_icon='fa-key') }}
+  {{ ui.tile('SSH Success Rate', '–%', note='Logins vs attempts', id='stat-success-rate', tone='success', note_icon='fa-check-circle') }}
+</section>
+
+<!-- ── AI classification: one distribution, not four boxes ──────────── -->
+<div class="ai-split" id="soc-ai-stats-grid" aria-label="{{ t('AI classification of profiled attackers') }}">
+  <div class="ai-split-head">
+    <span class="pane-label ai-split-title">{{ t('AI classification') }}</span>
+    <span class="cell-note">{{ t('avg score') }} <strong class="mono" id="stat-ai-avg">–</strong> · <span id="ai-split-total">{{ t('no attackers profiled yet') }}</span></span>
+  </div>
+  <div class="ai-split-bar" id="ai-split-bar" role="img" hidden>
+    <span class="ai-seg seg-high" id="ai-seg-high"></span>
+    <span class="ai-seg seg-mid" id="ai-seg-mid"></span>
+    <span class="ai-seg seg-low" id="ai-seg-low"></span>
+  </div>
+  <div class="ai-split-legend">
+    <span class="ai-key"><i class="ai-dot seg-high" aria-hidden="true"></i><strong class="mono" id="stat-ai-high">–</strong> {{ t('high AI probability (≥ 70)') }}</span>
+    <span class="ai-key"><i class="ai-dot seg-mid" aria-hidden="true"></i><strong class="mono" id="stat-ai-medium">–</strong> {{ t('suspected (40-69)') }}</span>
+    <span class="ai-key"><i class="ai-dot seg-low" aria-hidden="true"></i><strong class="mono" id="stat-ai-low">–</strong> {{ t('likely human (< 40)') }}</span>
+  </div>
+</div>
+
+<ol class="op-flow-band" aria-label="{{ t('Operator flow') }}">
+  <li class="op-flow-step">
+    <span class="op-flow-num" aria-hidden="true">01</span>
+    <div class="op-flow-copy">
+      <strong>{{ t('Confirm active pressure') }}</strong>
+      <p>{{ t('Start with active attackers, AI score and current timeline spikes before opening the full logs.') }}</p>
+    </div>
+  </li>
+  <li class="op-flow-step">
+    <span class="op-flow-num" aria-hidden="true">02</span>
+    <div class="op-flow-copy">
+      <strong>{{ t('Validate source and intent') }}</strong>
+      <p>{{ t('Pivot to CTI and auth data to separate brute-force noise from high-value probes or repeated traps.') }}</p>
+    </div>
+  </li>
+  <li class="op-flow-step">
+    <span class="op-flow-num" aria-hidden="true">03</span>
+    <div class="op-flow-copy">
+      <strong>{{ t('Block then monitor') }}</strong>
+      <p>{{ t('Apply a short containment action, then watch runtime and honeypot feeds for immediate recurrence.') }}</p>
+    </div>
+  </li>
+</ol>
+
+<div class="data-card">
+  <div class="card-header">
+    <h3><i class="fas fa-crosshairs"></i> {{ t('Immediate Priorities') }}</h3>
+    <span class="cell-note">{{ t('Top active attacker profiles to review first') }}</span>
+  </div>
+  <div class="card-body">
+    <div class="priority-queue" id="soc-priority-list">
+      <span class="loading-inline">{{ t('Loading priority queue…') }}</span>
+    </div>
+  </div>
+</div>
+
+<!-- ── Latest SOC Triage Decisions ───────────────────────────────────── -->
+<div class="data-card">
+  <div class="card-header">
+    <h3><i class="fas fa-clipboard-check"></i> {{ t('Latest SOC Triage Decisions') }}</h3>
+    <div class="header-meta">
+      <button type="button" class="refresh-pill active" data-dec-mode="recent">{{ t('Recent') }}</button>
+      <button type="button" class="refresh-pill" data-dec-mode="review">{{ t('To label') }}</button>
+    </div>
+  </div>
+  <div class="card-body" id="soc-recent-decisions">
+    <span class="loading-inline">{{ t('Loading triage decisions…') }}</span>
+  </div>
+</div>
+
+<!-- ── Triage quality (PBQ2): targets, matrix and stage timing share one
+     card because they share one cause, the labels created just above. ── -->
+<div class="data-card" id="soc-pbq2-detail">
+  <div class="card-header">
+    <h3><i class="fas fa-table-cells-large"></i> {{ t('Triage quality · PBQ2') }}</h3>
+    <span class="badge badge-outline text-11" id="pbq2-reviewed">–</span>
+  </div>
+  <div class="landscape-body">
+    <div class="landscape-pane">
+      <div class="pane-label">{{ t('Targets') }}</div>
+      <div class="kpi-line">
+        <span class="kpi-line-label">{{ t('False negative rate') }}</span>
+        <span class="kpi-line-val" id="pbq2-fn">–</span>
+        <span class="kpi-line-target">{{ t('< 1%') }}</span>
+      </div>
+      <div class="kpi-line">
+        <span class="kpi-line-label">{{ t('False positive rate') }}</span>
+        <span class="kpi-line-val" id="pbq2-fp">–</span>
+        <span class="kpi-line-target">{{ t('< 15%') }}</span>
+      </div>
+      <div class="kpi-line">
+        <span class="kpi-line-label">{{ t('Median triage time') }}</span>
+        <span class="kpi-line-val" id="pbq2-mttt">–</span>
+        <span class="kpi-line-target">{{ t('< 30s') }}</span>
+      </div>
+      <div class="kpi-line">
+        <span class="kpi-line-label">{{ t("Cohen's kappa") }}</span>
+        <span class="kpi-line-val" id="pbq2-kappa">–</span>
+        <span class="kpi-line-target">{{ t('> 0.70') }}</span>
+      </div>
+    </div>
+    <div class="landscape-pane">
+      <div class="pane-label">{{ t('Confusion matrix') }}</div>
+      <div id="pbq2-cmatrix"><div class="loading-inline">{{ t('Waiting for labelled decisions…') }}</div></div>
+    </div>
+    <div class="landscape-pane">
+      <div class="pane-label">{{ t('Mean triage time by stage') }}</div>
+      <div id="pbq2-mttt-stages"><div class="loading-inline">{{ t('Waiting for data…') }}</div></div>
+      <div class="cell-note pbq2-tokens-line"><span class="mono" id="pbq2-tokens">–</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="layout-grid-main">
+  <!-- ── Block 2: Attack Timeline ──────────────────────────────── -->
+  <div class="data-card card-fill">
+    <div class="card-header">
+      <h3><i class="far fa-clock"></i> {{ t('24-Hour Attack Timeline (Aggregated)') }}</h3>
+    </div>
+    <div class="timeline-viz soc-timeline" id="soc-timeline">
+      <span class="loading-inline loading-pad">{{ t('Loading…') }}</span>
+    </div>
+  </div>
+
+  <!-- ── Block 3: 7-Day Trend ──────────────────────────────────── -->
+  <div class="data-card">
+    <div class="card-header">
+      <h3><i class="fas fa-calendar-alt"></i> {{ t('7-Day Trend') }}</h3>
+    </div>
+    <div class="card-body" id="soc-daily-trend">
+      <span class="loading-inline">{{ t('Loading…') }}</span>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ── AI Threat Leaderboard ──────────────────────────────────────── -->
+<section class="soc-panel" data-soc-panel="ai" hidden role="tabpanel">
+<div class="page-header">
+  <div class="page-title">
+    <h2>{{ t('AI Threat Leaderboard') }}</h2>
+    <p>{{ t('Top attackers ranked by behavioral AI probability') }}</p>
+  </div>
+</div>
+
+<div class="data-card">
+  <div class="card-header">
+    <h3>{{ t('Top 10 AI-Like Attackers') }}</h3>
+    <span class="badge badge-danger" id="ai-leaderboard-count">{{ t('0 profiles') }}</span>
+  </div>
+  <div class="table-scroll">
+    <table class="soc-mobile-table">
+      <thead>
+        <tr>
+          <th class="th-rank">{{ t('Rank') }}</th>
+          <th>{{ t('IP Address') }}</th>
+          <th>{{ t('AI Score') }}</th>
+          <th>{{ t('Confidence') }}</th>
+          <th>{{ t('Top Signals') }}</th>
+          <th>{{ t('Traps Triggered') }}</th>
+          <th>{{ t('Threat Score') }}</th>
+        </tr>
+      </thead>
+      <tbody id="soc-ai-leaderboard-body">
+        <tr><td colspan="7" class="loading-cell">{{ t('Loading…') }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</section>
+
+<!-- ── Block 4: Threat Actors ───────────────────────────────────── -->
+<section class="soc-panel" data-soc-panel="response" hidden role="tabpanel">
+<div class="page-header">
+  <div class="page-title">
+    <h2>{{ t('Tactical Response') }}</h2>
+    <p>{{ t('Active threat actors and manual mitigation controls') }}</p>
+  </div>
+</div>
+
+<!-- ── PBQ1 Response Level Distribution ──────────────────────────────── -->
+<section class="metric-tiles" id="pbq1-level-grid" aria-label="{{ t('Response level distribution') }}">
+  {# Band edges come from the pipeline (see the /soc route): a literal here read
+     85 for months after the BLOCK band moved to 80. OBSERVE is never written to
+     response_history, so its tile states the absence instead of a zero. #}
+  {{ ui.tile('OBSERVE', '-', note='Score 0–' ~ (response_bands.tag - 1) ~ ', not recorded', id='pbq1-observe', tone='success', note_icon='fa-eye') }}
+  {{ ui.tile('TAG', '-', note='Score ' ~ response_bands.tag ~ '–' ~ (response_bands.tarpit - 1), id='pbq1-tag', tone='warning', note_icon='fa-tag') }}
+  {{ ui.tile('TARPIT', '-', note='Score ' ~ response_bands.tarpit ~ '–' ~ (response_bands.block - 1), id='pbq1-tarpit', tone='warning', note_icon='fa-hourglass-half') }}
+  {{ ui.tile('BLOCK', '-', note='Score ' ~ response_bands.block ~ '+', id='pbq1-block', tone='danger', note_icon='fa-ban') }}
+</section>
+
+<div class="data-card">
+  <div class="card-header">
+    <h3><i class="fas fa-trophy"></i> {{ t('Top Blocked / Tarpitted IPs (PBQ1)') }}</h3>
+    <span class="cell-note">{{ t('Highest cumulative hit count at TARPIT+ level') }}</span>
+  </div>
+  <div class="card-body" id="pbq1-top-blocked">
+    <span class="loading-inline">{{ t('Loading…') }}</span>
+  </div>
+</div>
+
+<!-- ── Filters ──────────────────────────────────────────────────────── -->
+<div class="toolbar-card">
+  <div class="btn-group">
+    <label class="sr-only" for="soc-filter">{{ t('Filter attackers') }}</label>
+    <input type="text" id="soc-filter" class="filter-input" placeholder="{{ t('Filter by IP, user, or attack type…') }}">
+    <label class="sr-only" for="soc-threat-filter">{{ t('Threat level') }}</label>
+    <select id="soc-threat-filter" class="filter-input">
+      <option value="">{{ t('All threat levels') }}</option>
+      <option value="critical">{{ t('Critical (score >=70)') }}</option>
+      <option value="high">{{ t('High (score 40-69)') }}</option>
+      <option value="low">{{ t('Low (<40)') }}</option>
+    </select>
+    <label class="sr-only" for="soc-ai-filter">{{ t('AI level') }}</label>
+    <select id="soc-ai-filter" class="filter-input">
+      <option value="">{{ t('All AI levels') }}</option>
+      <option value="high">{{ t('High AI prob. (>=70)') }}</option>
+      <option value="medium">{{ t('Suspected AI (40-69)') }}</option>
+      <option value="low">{{ t('Likely human (<40)') }}</option>
+    </select>
+    <span class="cell-note" id="soc-match-count"></span>
+  </div>
+</div>
+
+<div class="data-card">
+  <div class="card-header">
+    <h3>{{ t('Active Attacker Profiling') }}</h3>
+    <span class="badge badge-info" id="soc-attacker-count">{{ t('0 Intelligence Sources') }}</span>
+  </div>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th data-tooltip="{{ t('Attacker source IP address') }}">{{ t('IP Address') }}</th>
+          <th data-tooltip="{{ t('Total authentication attempts') }}">{{ t('Attempts') }}</th>
+          <th data-tooltip="{{ t('Attack pattern classification') }}">{{ t('Classification') }}</th>
+          <th data-tooltip="{{ t('Computed threat score 0-100') }}">{{ t('Threat Score') }}</th>
+          <th data-tooltip="{{ t('AI behavioral likelihood 0-100') }}">{{ t('AI Score') }}</th>
+          <th class="th-actions" data-tooltip="{{ t('Available response actions') }}">{{ t('Countermeasures') }}</th>
+        </tr>
+      </thead>
+      <tbody id="soc-attackers-body">
+        <tr><td colspan="6" class="loading-cell">{{ t('Loading…') }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</section>
+
+<section class="soc-panel" data-soc-panel="auth" hidden role="tabpanel">
+<div class="layout-grid-2">
+  <!-- Accepted SSH Sessions -->
+  <div class="data-card">
+    <div class="card-header">
+      <h3>{{ t('Accepted SSH Sessions') }}</h3>
+      <span class="badge badge-success" id="soc-accepted-count">{{ t('0 Recent') }}</span>
+    </div>
+    <div class="table-scroll">
+      <table class="soc-mobile-table">
+        <thead><tr><th>{{ t('Time') }}</th><th>{{ t('User') }}</th><th>{{ t('Source IP') }}</th><th>{{ t('Method') }}</th></tr></thead>
+        <tbody id="soc-accepted-body">
+          <tr><td colspan="4" class="loading-cell">{{ t('Loading…') }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="panel-footnote">
+      <i class="fas fa-info-circle"></i> {{ t('Highlighted rows indicate password-based auth (less secure).') }}
+    </div>
+  </div>
+
+  <div class="stack-list">
+    <!-- Sudo Failures -->
+    <div class="data-card">
+      <div class="card-header"><h3><i class="fas fa-key"></i> {{ t('Privilege Escalation Attempts') }}</h3></div>
+      <div class="table-scroll">
+      <table class="soc-mobile-table">
+          <thead><tr><th>{{ t('Time') }}</th><th>{{ t('User') }}</th><th>{{ t('Target User') }}</th></tr></thead>
+          <tbody id="soc-sudo-body">
+            <tr><td colspan="3" class="loading-cell">{{ t('Loading…') }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Firewall Blocks -->
+    <div class="data-card">
+      <div class="card-header"><h3><i class="fas fa-shield-alt"></i> {{ t('Edge Firewall Blocks (UFW)') }}</h3></div>
+      <div class="table-scroll">
+      <table class="soc-mobile-table">
+          <thead><tr><th>{{ t('Time') }}</th><th>{{ t('Source IP') }}</th><th>{{ t('Target Port') }}</th></tr></thead>
+          <tbody id="soc-firewall-body">
+            <tr><td colspan="3" class="loading-cell">{{ t('Loading…') }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ── Honeypot Intelligence ────────────────────────────────────────── -->
+<section class="soc-panel" data-soc-panel="honeypot" hidden role="tabpanel">
+<div id="soc-honeypot-section">
+  <div class="page-header">
+    <div class="page-title">
+      <h2>{{ t('Honeypot Intelligence') }}</h2>
+      <p>{{ t('WordPress decoy telemetry and probe analysis') }}</p>
+    </div>
+  </div>
+
+  <section class="metric-tiles" id="soc-honeypot-stats" aria-label="{{ t('Honeypot telemetry') }}">
+    {{ ui.tile('Total Requests', '-', id='hp-total', tone='danger') }}
+    {{ ui.tile('Login Attempts', '-', id='hp-login', tone='warning') }}
+    {{ ui.tile('XMLRPC Probes', '-', id='hp-xmlrpc') }}
+    {{ ui.tile('Unique Passwords', '-', id='hp-passwords') }}
+  </section>
+
+  <div class="layout-grid-2">
+    <div class="data-card">
+      <div class="card-header"><h3><i class="fas fa-key"></i> {{ t('Top Passwords Sprayed') }}</h3></div>
+      <div class="card-body" id="hp-top-passwords">
+        <span class="loading-inline">{{ t('Loading…') }}</span>
+      </div>
+    </div>
+    <div class="data-card">
+      <div class="card-header"><h3><i class="fas fa-biohazard"></i> {{ t('Top Exploit Techniques') }}</h3></div>
+      <div class="card-body" id="hp-top-techniques">
+        <span class="loading-inline">{{ t('Loading…') }}</span>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// escapeHtml is defined globally in base.html <head>.
+function enc(s) {
+  return encodeURIComponent(String(s == null ? '' : s));
+}
+function num(value, fallback) {
+  var n = Number(value);
+  return Number.isFinite(n) ? n : (fallback || 0);
+}
+
+async function blockIP(ip) {
+  if (!confirm('Are you sure you want to block IP ' + ip + ' for 24 hours? This will use ipset/iptables on the host.')) return;
+  try {
+    const response = await fetch('/api/block-ip/' + enc(ip), { method: 'POST' });
+    const result = await response.json();
+    if (response.ok) {
+      window.showToast('SUCCESS: ' + result.message, 'success');
+      setTimeout(function() { loadSOC(); }, 800);
+    } else {
+      window.showToast('ERROR: ' + (result.detail || 'Internal Server Error'), 'error');
+    }
+  } catch (e) {
+    window.showToast('Failed to call API: ' + e, 'error');
+  }
+}
+
+document.querySelectorAll('[data-soc-tab]').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    var target = btn.dataset.socTab;
+    document.querySelectorAll('[data-soc-tab]').forEach(function(b) {
+      b.classList.toggle('active', b === btn);
+      b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-soc-panel]').forEach(function(panel) {
+      panel.hidden = panel.dataset.socPanel !== target;
+    });
+  });
+});
+
+async function unblockIP(ip) {
+  if (!confirm('Lift the network block on IP ' + ip + '? This removes it from the host ipset.')) return;
+  try {
+    const response = await fetch('/api/block-ip/' + enc(ip), { method: 'DELETE' });
+    const result = await response.json();
+    if (response.ok) {
+      window.showToast('SUCCESS: ' + result.message, 'success');
+      setTimeout(function() { loadSOC(); }, 800);
+    } else {
+      window.showToast('ERROR: ' + (result.detail || 'Internal Server Error'), 'error');
+    }
+  } catch (e) {
+    window.showToast('Failed to call API: ' + e, 'error');
+  }
+}
+
+document.addEventListener('click', function(e) {
+  var unblockBtn = e.target.closest('.js-unblock-ip');
+  if (unblockBtn) {
+    unblockIP(unblockBtn.dataset.ip || '');
+    return;
+  }
+  var btn = e.target.closest('.js-block-ip');
+  if (!btn) return;
+  blockIP(btn.dataset.ip || '');
+});
+
+function renderSOC(soc) {
+  // Alert
+  var alertContainer = document.getElementById('soc-alert-container');
+  if (soc.stats && soc.stats.active_ips_1h > 0) {
+    alertContainer.innerHTML =
+      '<div class="alert alert-danger alert-dismissible">' +
+      '  <i class="fas fa-triangle-exclamation alert-icon"></i>' +
+      '  <div>' +
+      '    <strong class="alert-title">Critical: ' + num(soc.stats.active_ips_1h, 0) + ' Active Attackers Detected</strong>' +
+      '    <p class="alert-copy">Top threat IP: <strong class="mono">' + escapeHtml(soc.stats.top_attacker_ip || window.NULL_GLYPH) + '</strong> (Threat Score: ' + num(soc.stats.top_threat_score, 0) + ')</p>' +
+      '  </div>' +
+      '  <button class="alert-dismiss-btn" aria-label="Dismiss"><i class="fas fa-times"></i></button>' +
+      '</div>';
+    alertContainer.querySelector('.alert-dismiss-btn').addEventListener('click', function() {
+      this.closest('.alert').style.display = 'none';
+    });
+  } else {
+    alertContainer.innerHTML = '';
+  }
+
+  // Stats
+  document.getElementById('stat-total-attacks').textContent = num(soc.stats && soc.stats.total_attacks, 0);
+  var activeEl = document.getElementById('stat-active-threats');
+  activeEl.textContent = num(soc.stats && soc.stats.active_ips_1h, 0);
+  activeEl.className = 'stat-value ' + ((soc.stats && soc.stats.active_ips_1h > 0) ? 'text-danger' : '');
+  var sudoEl = document.getElementById('stat-sudo-failures');
+  sudoEl.textContent = num(soc.stats && soc.stats.sudo_failures, 0);
+  sudoEl.className = 'stat-value ' + ((soc.stats && soc.stats.sudo_failures > 0) ? 'text-warning' : 'text-success');
+  document.getElementById('stat-success-rate').textContent = num(soc.stats && soc.stats.success_rate_pct, 0) + '%';
+
+  // AI classification: three counts of one whole, drawn as one distribution.
+  var aiHigh = num(soc.stats && soc.stats.ai_high_count, 0);
+  var aiMed = num(soc.stats && soc.stats.ai_medium_count, 0);
+  var aiLow = num(soc.stats && soc.stats.ai_low_count, 0);
+  var aiTotal = aiHigh + aiMed + aiLow;
+  document.getElementById('stat-ai-high').textContent = aiHigh;
+  document.getElementById('stat-ai-medium').textContent = aiMed;
+  document.getElementById('stat-ai-low').textContent = aiLow;
+  document.getElementById('stat-ai-avg').textContent = num(soc.stats && soc.stats.avg_ai_score, 0) + '%';
+  var splitTotal = document.getElementById('ai-split-total');
+  if (splitTotal) {
+    splitTotal.textContent = aiTotal > 0 ? (aiTotal + ' attackers profiled') : 'no attackers profiled yet';
+  }
+  var splitBar = document.getElementById('ai-split-bar');
+  if (splitBar) {
+    if (aiTotal > 0) {
+      splitBar.hidden = false;
+      // flex-grow carries the ratio, so the segments always fill the track.
+      // A zero-count segment is removed outright: at width 0 it would still
+      // contribute its flex gap and read as a notch in the bar.
+      [['ai-seg-high', aiHigh], ['ai-seg-mid', aiMed], ['ai-seg-low', aiLow]].forEach(function(seg) {
+        var el = document.getElementById(seg[0]);
+        if (!el) return;
+        el.style.display = seg[1] > 0 ? '' : 'none';
+        el.style.flexGrow = seg[1];
+      });
+      splitBar.setAttribute('aria-label',
+        aiHigh + ' high AI probability, ' + aiMed + ' suspected, ' + aiLow + ' likely human, of ' + aiTotal + ' profiled attackers');
+    } else {
+      splitBar.hidden = true;
+    }
+  }
+
+  // AI Leaderboard
+  var lbCount = (soc.ai_leaderboard || []).length;
+  document.getElementById('ai-leaderboard-count').textContent = lbCount + ' profiles';
+  var lbBody = document.getElementById('soc-ai-leaderboard-body');
+  if (lbCount) {
+    lbBody.innerHTML = soc.ai_leaderboard.map(function(a, idx) {
+      var rank = idx + 1;
+      var rankLabel = '#' + rank;
+      var aiBadge = a.ai_label === 'high' ? 'danger' : (a.ai_label === 'medium' ? 'warning' : 'success');
+      var signals = (a.ai_signals || []).map(escapeHtml).join(', ');
+      var trapBadge = (num(a.trap_count, 0) > 0) ? '<span class="badge badge-danger small-badge">Trap ' + num(a.trap_count, 0) + '</span>' : '<span class="cell-note null-value">' + window.NULL_GLYPH + '</span>';
+      return '<tr>' +
+        '<td data-label="Rank" class="mono strong">' + rankLabel + '</td>' +
+        '<td data-label="IP" class="mono"><a class="cell-link" href="/cti/attacker/' + enc(a.ip) + '">' + escapeHtml(a.ip) + '</a></td>' +
+        '<td data-label="AI score"><span class="badge badge-' + aiBadge + ' small-badge">' + num(a.ai_score, 0) + '%</span></td>' +
+        '<td data-label="Confidence" class="mono cell-note">' + Math.round(num(a.ai_confidence, 0) * 100) + '%</td>' +
+        '<td data-label="Signals" class="cell-note">' + (signals || window.NULL_GLYPH) + '</td>' +
+        '<td data-label="Traps">' + trapBadge + '</td>' +
+        '<td data-label="Threat" class="mono cell-note">' + num(a.threat_score, 0) + '%</td>' +
+        '</tr>';
+    }).join('');
+  } else {
+    lbBody.innerHTML = '<tr><td colspan="7" class="loading-cell">No AI-scored attackers yet.</td></tr>';
+  }
+
+  // Timeline
+  var timelineEl = document.getElementById('soc-timeline');
+  var maxHour = soc.max_hour_count || 1;
+  var totalTimeline = (soc.timeline || []).reduce(function(total, bucket) { return total + num(bucket.count, 0); }, 0);
+  if (soc.timeline && soc.timeline.length && totalTimeline > 0) {
+    timelineEl.classList.remove('is-empty');
+    timelineEl.innerHTML = soc.timeline.map(function(bucket) {
+      var count = num(bucket.count, 0);
+      var h = maxHour > 0 ? Math.max(Math.round(count / maxHour * 100), 5) : 5;
+      var bg = count > maxHour * 0.7 ? 'var(--danger)' : (count > 0 ? 'var(--accent)' : 'var(--border)');
+      var label = escapeHtml(bucket.label || '');
+      var countLabel = count > 0 ? '<div class="timeline-count-label">' + count + '</div>' : '';
+      return '<div class="viz-bar" style="height:' + h + '%; background:' + bg + ';" title="' + count + ' attacks at ' + label + '">' + countLabel + '<div class="timeline-hour-label">' + label + '</div></div>';
+    }).join('');
+  } else {
+    timelineEl.classList.add('is-empty');
+    timelineEl.innerHTML = '<span class="loading-inline loading-pad">No timeline data</span>';
+  }
+
+  // Daily trend
+  var dailyEl = document.getElementById('soc-daily-trend');
+  var maxDaily = soc.max_daily || 1;
+  var totalDaily = (soc.daily_trend || []).reduce(function(total, day) { return total + num(day.count, 0); }, 0);
+  if (soc.daily_trend && soc.daily_trend.length && totalDaily > 0) {
+    dailyEl.innerHTML = soc.daily_trend.map(function(day) {
+      var count = num(day.count, 0);
+      var w = maxDaily > 0 ? Math.round(count / maxDaily * 100) : 0;
+      var bg = count > maxDaily * 0.7 ? 'var(--danger)' : 'var(--accent)';
+      return '<div class="metric-block"><div class="split-row cell-note"><span class="strong">' + escapeHtml(day.day) + '</span><span class="mono">' + count + '</span></div><div class="progress-bar"><div class="progress-fill" style="width:' + w + '%; background:' + bg + ';"></div></div></div>';
+    }).join('');
+  } else {
+    dailyEl.innerHTML = '<span class="loading-inline">No daily trend data</span>';
+  }
+
+  // Attackers table
+  var attackerCount = (soc.attackers || []).length;
+  document.getElementById('soc-attacker-count').textContent = attackerCount + ' Intelligence Sources';
+  var priorityList = document.getElementById('soc-priority-list');
+  var tbody = document.getElementById('soc-attackers-body');
+  if (attackerCount) {
+    if (priorityList) {
+      // A ranked queue, not a card grid: rank order is the information, and
+      // rows absorb any count without leaving an orphan card behind.
+      priorityList.innerHTML = soc.attackers.slice(0, 5).map(function(a, idx) {
+        var threatScore = num(a.threat_score, 0);
+        var aiScore = num(a.ai_score, 0);
+        var attackLabel = escapeHtml((a.attack_type || 'unknown').replace(/_/g, ' '));
+        var liveBadge = a.is_active ? '<span class="badge badge-danger small-badge">LIVE</span>' : '<span class="badge badge-outline small-badge">queued</span>';
+        var traps = num(a.trap_count, 0);
+        var note = num(a.total_attempts, 0) + ' attempts · ' + (traps > 0 ? traps + ' trap hit' + (traps > 1 ? 's' : '') : 'no trap hit');
+        return '<div class="priority-row">' +
+          '<span class="pq-rank mono" aria-hidden="true">' + String(idx + 1).padStart(2, '0') + '</span>' +
+          '<a class="pq-ip mono" href="/cti/attacker/' + enc(a.ip) + '">' + escapeHtml(a.ip || '–') + '</a>' +
+          '<span class="badge badge-warning small-badge">' + attackLabel + '</span>' +
+          '<span class="pq-note">' + note + '</span>' +
+          '<span class="pq-scores mono">threat ' + threatScore + ' · ai ' + aiScore + '</span>' +
+          liveBadge +
+        '</div>';
+      }).join('');
+    }
+    tbody.innerHTML = soc.attackers.map(function(a) {
+      var users = (a.top_usernames || []).map(escapeHtml).join(' ');
+      var liveBadge = a.is_active ? '<span class="badge badge-danger live-badge">LIVE</span>' : '';
+      var badgeClass = (a.attack_type && a.attack_type.indexOf('brute') !== -1) ? 'badge-danger' : 'badge-warning';
+      var attackLabel = escapeHtml((a.attack_type || 'unknown').replace(/_/g, ' '));
+      var aiBadgeClass = a.ai_label === 'high' ? 'danger' : (a.ai_label === 'medium' ? 'warning' : 'outline');
+      var aiLabelText = a.ai_label === 'high' ? 'AI' : (a.ai_label === 'medium' ? 'Suspect' : 'Human-like');
+      var lowConf = (a.ai_confidence !== undefined && a.ai_confidence < 0.5) ? '<span class="low-confidence">low conf.</span>' : '';
+      var signals = (a.ai_signals || []).map(escapeHtml).join(', ');
+      var title = signals ? 'Signals: ' + signals : 'Not enough data';
+      var trapBadge = (num(a.trap_count, 0) > 0) ? '<span class="badge badge-danger small-badge">Trapped ' + num(a.trap_count, 0) + '</span>' : '';
+      var threatScore = num(a.threat_score, 0);
+      var aiScore = num(a.ai_score, 0);
+      var ip = String(a.ip || '');
+      return '<tr class="attacker-row ' + (a.is_active ? 'severity-high' : '') + '"' +
+        ' data-ip="' + escapeHtml(ip) + '" data-type="' + escapeHtml(a.attack_type || '') + '" data-score="' + threatScore + '"' +
+        ' data-ai-score="' + aiScore + '" data-ai-label="' + escapeHtml(a.ai_label || 'low') + '"' +
+        ' data-users="' + users + '">' +
+        '<td><span class="mono strong">' + escapeHtml(ip) + '</span>' + liveBadge + '</td>' +
+        '<td class="mono">' + num(a.total_attempts, 0) + '</td>' +
+        '<td><span class="badge ' + badgeClass + '">' + attackLabel + '</span></td>' +
+        '<td><div class="score-wrapper"><div class="progress-bar score-sm"><div class="progress-fill" style="width:' + threatScore + '%; background:' + ((threatScore >= 70) ? 'var(--danger)' : 'var(--warning)') + ';"></div></div><span class="mono">' + threatScore + '%</span></div></td>' +
+        '<td><div class="score-wrapper" title="' + title + '"><span class="badge badge-' + aiBadgeClass + ' small-badge">' + aiLabelText + ' ' + aiScore + '%</span>' + lowConf + trapBadge + '</div></td>' +
+        '<td><div class="button-row"><a href="/cti/attacker/' + enc(ip) + '" class="btn btn-outline btn-sm" title="CTI Profile" aria-label="Open CTI profile for ' + escapeHtml(ip) + '"><i class="fas fa-eye"></i></a>' +
+        '<button type="button" class="btn btn-danger btn-sm js-block-ip" data-ip="' + escapeHtml(ip) + '"><i class="fas fa-ban"></i> BLOCK 24H</button>' +
+        '<button type="button" class="btn btn-outline btn-sm js-unblock-ip" data-ip="' + escapeHtml(ip) + '" title="Lift the network block" aria-label="Unblock ' + escapeHtml(ip) + '"><i class="fas fa-unlock"></i></button></div></td>' +
+        '</tr>';
+    }).join('');
+  } else {
+    if (priorityList) {
+      priorityList.innerHTML = '<span class="loading-inline">No active priority at the moment.</span>';
+    }
+    tbody.innerHTML = '<tr><td colspan="6" class="loading-cell">No attackers detected.</td></tr>';
+  }
+
+  // Accepted logins
+  var accepted = soc.accepted_logins || [];
+  document.getElementById('soc-accepted-count').textContent = accepted.length + ' Recent';
+  var accBody = document.getElementById('soc-accepted-body');
+  if (accepted.length) {
+    accBody.innerHTML = accepted.map(function(l) {
+      var rowClass = l.is_password ? 'severity-warning' : '';
+      var badgeClass = l.is_password ? 'badge-warning' : 'badge-success';
+      var icon = l.is_password ? 'fa-key' : 'fa-id-card';
+      return '<tr class="' + rowClass + '"><td data-label="Time" class="mono cell-note">' + escapeHtml(l.ts || '') + '</td><td data-label="User" class="mono strong">' + escapeHtml(l.user || '') + '</td><td data-label="Source IP" class="mono">' + escapeHtml(l.ip || '') + '</td><td data-label="Method"><span class="badge ' + badgeClass + '"><i class="fas ' + icon + '"></i> ' + escapeHtml(l.method || '') + '</span></td></tr>';
+    }).join('');
+  } else {
+    accBody.innerHTML = '<tr><td colspan="4" class="loading-cell">No successful logins in recent logs.</td></tr>';
+  }
+
+  // Sudo logs
+  var sudo = soc.sudo_logs || [];
+  var sudoBody = document.getElementById('soc-sudo-body');
+  if (sudo.length) {
+    sudoBody.innerHTML = sudo.map(function(s) {
+      return '<tr><td data-label="Time" class="mono cell-note">' + escapeHtml(s.ts || '') + '</td><td data-label="User" class="mono text-danger">' + escapeHtml(s.user || '') + '</td><td data-label="Target" class="mono">' + escapeHtml(s.target || '') + '</td></tr>';
+    }).join('');
+  } else {
+    sudoBody.innerHTML = '<tr><td colspan="3" class="loading-cell">No sudo failures detected.</td></tr>';
+  }
+
+  // Firewall logs
+  var fw = soc.firewall_logs || [];
+  var fwBody = document.getElementById('soc-firewall-body');
+  if (fw.length) {
+    fwBody.innerHTML = fw.map(function(f) {
+      return '<tr><td data-label="Time" class="mono cell-note">' + escapeHtml(f.ts || '') + '</td><td data-label="Source IP" class="mono">' + escapeHtml(f.ip || '') + '</td><td data-label="Target port" class="mono"><span class="badge badge-outline">' + escapeHtml(f.port || '') + '</span></td></tr>';
+    }).join('');
+  } else {
+    fwBody.innerHTML = '<tr><td colspan="3" class="loading-cell">No recent firewall blocks recorded.</td></tr>';
+  }
+
+  // Honeypot: the tab always shows its structure. An empty DB reads as zeroed
+  // tiles plus an explicit empty state, never as a blank page.
+  var hp = soc.honeypot || {};
+  var hpEmpty = num(hp.total_requests, 0) <= 0;
+  document.getElementById('hp-total').textContent = num(hp.total_requests, 0);
+  document.getElementById('hp-login').textContent = num(hp.login_attempts, 0);
+  document.getElementById('hp-xmlrpc').textContent = num(hp.xmlrpc_probes, 0);
+  document.getElementById('hp-passwords').textContent = num(hp.unique_passwords, 0);
+
+  var pwMax = (hp.top_passwords && hp.top_passwords[0] && hp.top_passwords[0].count) || 1;
+  var pwEl = document.getElementById('hp-top-passwords');
+  if (hp.top_passwords && hp.top_passwords.length) {
+    pwEl.innerHTML = hp.top_passwords.map(function(item) {
+      var count = num(item.count, 0);
+      var w = pwMax > 0 ? Math.round(count / pwMax * 100) : 0;
+      return '<div class="metric-block"><div class="split-row cell-note"><span class="mono">' + escapeHtml(item.password) + '</span><span class="mono">' + count + '</span></div><div class="progress-bar"><div class="progress-fill" style="width:' + w + '%; background:var(--danger);"></div></div></div>';
+    }).join('');
+  } else {
+    pwEl.innerHTML = '<span class="loading-inline">' + (hpEmpty ? 'No honeypot traffic captured yet.' : 'No password data') + '</span>';
+  }
+
+  var techMax = (hp.exploit_techniques && hp.exploit_techniques[0] && hp.exploit_techniques[0].count) || 1;
+  var techEl = document.getElementById('hp-top-techniques');
+  if (hp.exploit_techniques && hp.exploit_techniques.length) {
+    techEl.innerHTML = hp.exploit_techniques.map(function(item) {
+      var count = num(item.count, 0);
+      var w = techMax > 0 ? Math.round(count / techMax * 100) : 0;
+      return '<div class="metric-block"><div class="split-row cell-note"><span>' + escapeHtml(item.technique) + '</span><span class="mono">' + count + '</span></div><div class="progress-bar"><div class="progress-fill" style="width:' + w + '%; background:var(--warning);"></div></div></div>';
+    }).join('');
+  } else {
+    techEl.innerHTML = '<span class="loading-inline">' + (hpEmpty ? 'No honeypot traffic captured yet.' : 'No exploit technique data') + '</span>';
+  }
+
+  // Update last-updated
+  var now = new Date();
+  document.getElementById('last-updated').textContent = now.toLocaleTimeString();
+
+  // Re-bind filters since rows changed
+  bindFilters();
+}
+
+function bindFilters() {
+  var textFilter = document.getElementById('soc-filter');
+  var threatFilter = document.getElementById('soc-threat-filter');
+  var aiFilter = document.getElementById('soc-ai-filter');
+  var rows = document.querySelectorAll('.attacker-row');
+  var matchCount = document.getElementById('soc-match-count');
+
+  function applyFilters() {
+    var text = (textFilter ? textFilter.value : '').toLowerCase();
+    var threat = threatFilter ? threatFilter.value : '';
+    var ai = aiFilter ? aiFilter.value : '';
+    var visible = 0;
+    rows.forEach(function(row) {
+      var rowText = (row.dataset.ip + ' ' + row.dataset.type + ' ' + row.dataset.users).toLowerCase();
+      var score = parseInt(row.dataset.score, 10) || 0;
+      var aiScore = parseInt(row.dataset.aiScore, 10) || 0;
+      var aiLabel = row.dataset.aiLabel || 'low';
+      var textOk = !text || rowText.includes(text);
+      var threatOk = !threat ||
+        (threat === 'critical' && score >= 70) ||
+        (threat === 'high' && score >= 40 && score < 70) ||
+        (threat === 'low' && score < 40);
+      var aiOk = !ai || ai === aiLabel;
+      row.style.display = (textOk && threatOk && aiOk) ? '' : 'none';
+      if (textOk && threatOk && aiOk) visible++;
+    });
+    if (matchCount) matchCount.textContent = visible + ' / ' + rows.length + ' attackers shown';
+  }
+
+  if (textFilter) {
+    textFilter.oninput = applyFilters;
+  }
+  if (threatFilter) {
+    threatFilter.onchange = applyFilters;
+  }
+  if (aiFilter) {
+    aiFilter.onchange = applyFilters;
+  }
+  applyFilters();
+}
+
+// ── PBQ2 KPI cards + recent decisions + PBQ1 distribution ────────────
+function _setText(id, val) {
+  var el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+
+// A fetch that fails must leave a visible state behind, never an eternal
+// "Loading…": one quiet line per host, no toast.
+function _hostFailed(id) {
+  var el = document.getElementById(id);
+  if (el) el.innerHTML = '<span class="loading-inline">Unavailable. The endpoint did not answer.</span>';
+}
+
+function _pctClass(val, target, lowerIsBetter) {
+  if (val === null || val === undefined) return '';
+  var ok = lowerIsBetter ? (val <= target) : (val >= target);
+  return ok ? 'text-success' : 'text-danger';
+}
+
+async function loadPBQ2() {
+  try {
+    var resp = await fetch('/api/soc/kpis?window_hours=24');
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    var data = await resp.json();
+    var k = data.kpis || {};
+    var fn = k.fn_rate;
+    var fp = k.fp_rate;
+    var mttt = k.mttt_ms_p50;
+    var kappa = k.cohen_kappa;
+    _setText('pbq2-fn', fn !== null && fn !== undefined ? (fn * 100).toFixed(1) + '%' : '–');
+    _setText('pbq2-fp', fp !== null && fp !== undefined ? (fp * 100).toFixed(1) + '%' : '–');
+    _setText('pbq2-mttt', mttt ? (mttt / 1000).toFixed(1) + 's' : '–');
+    _setText('pbq2-kappa', kappa !== null && kappa !== undefined ? kappa.toFixed(3) : '–');
+    // Color-code by target. Toggle only the tone class so the element keeps
+    // its layout class whatever container it lives in.
+    [['pbq2-fn', _pctClass(fn, 0.01, true)],
+     ['pbq2-fp', _pctClass(fp, 0.15, true)],
+     ['pbq2-kappa', _pctClass(kappa, 0.70, false)]].forEach(function(pair) {
+      var el = document.getElementById(pair[0]);
+      if (!el) return;
+      el.classList.remove('text-success', 'text-danger');
+      if (pair[1]) el.classList.add(pair[1]);
+    });
+    renderPBQ2Detail(k);
+  } catch (e) {
+    _hostFailed('pbq2-cmatrix');
+    _hostFailed('pbq2-mttt-stages');
+  }
+}
+
+function _pctOrDash(v) { return (v === null || v === undefined) ? '–' : (v * 100).toFixed(1) + '%'; }
+
+function _fbarRow(label, valText, frac) {
+  var pct = Math.max(0, Math.min(100, Math.round(frac * 100)));
+  return '<div class="fbar-row">' +
+    '<span class="fbar-label">' + window.escapeHtml(label) + '</span>' +
+    '<span class="fbar-track"><span class="fbar-fill" style="width:' + pct + '%"></span></span>' +
+    '<span class="fbar-val">' + window.escapeHtml(valText) + '</span>' +
+    '</div>';
+}
+
+// Both blocks read the same /api/soc/kpis payload loadPBQ2 already fetched:
+// no extra request, they surface 10 fields the 4 KPI tiles discarded.
+function renderPBQ2Detail(k) {
+  var cm = document.getElementById('pbq2-cmatrix');
+  var reviewedBadge = document.getElementById('pbq2-reviewed');
+  var reviewed = k.reviewed_count || 0;
+  if (reviewedBadge) reviewedBadge.textContent = reviewed + ' ' + T('labelled');
+  if (cm) {
+    if (!reviewed) {
+      // Name the recovery, not just the absence: labels created in the panel
+      // above are exactly what makes this pane and the FN/FP/kappa targets
+      // measurable.
+      cm.innerHTML = '<div class="loading-inline">' +
+        T('No labelled decisions in this window. Use “To label” above: each verdict feeds this matrix.') +
+        '</div>';
+    } else {
+      var grid = '<div class="cmatrix">' +
+        '<div class="cmatrix-corner"></div>' +
+        '<div class="cmatrix-htop">' + T('Confirmed') + '</div>' +
+        '<div class="cmatrix-htop">' + T('Cleared') + '</div>' +
+        '<div class="cmatrix-hside">' + T('Real attack') + '</div>' +
+        _cmCell('tp', k.tp, T('Caught')) +
+        _cmCell('fn', k.fn, T('Missed')) +
+        '<div class="cmatrix-hside">' + T('Benign') + '</div>' +
+        _cmCell('fp', k.fp, T('False alarm')) +
+        _cmCell('tn', k.tn, T('Cleared')) +
+        '</div>';
+      var line = '<div class="cm-line">precision <strong>' + _pctOrDash(k.precision) +
+        '</strong> &middot; recall <strong>' + _pctOrDash(k.recall) + '</strong></div>';
+      var rhTp = k.requires_human_tp || 0;
+      var note = rhTp
+        ? '<div class="cmatrix-note">' + rhTp + ' ' + T('real attacks escalated to a human, counted as misses in recall.') + '</div>'
+        : '';
+      cm.innerHTML = grid + line + note;
+    }
+  }
+  var st = document.getElementById('pbq2-mttt-stages');
+  var tok = document.getElementById('pbq2-tokens');
+  if (tok) tok.textContent = (k.llm_tokens_total || 0).toLocaleString('en-US') + ' ' + T('LLM tokens');
+  if (st) {
+    var stages = [
+      ['CTI enrichment', k.mttt_cti_s || 0],
+      ['RAG retrieval', k.mttt_rag_s || 0],
+      ['LLM reasoning', k.mttt_llm_s || 0],
+    ];
+    var max = Math.max(0.001, stages[0][1], stages[1][1], stages[2][1]);
+    var rows = stages.map(function(s) { return _fbarRow(T(s[0]), s[1].toFixed(2) + 's', s[1] / max); }).join('');
+    var rh = k.requires_human_rate;
+    var rhLine = (rh !== null && rh !== undefined)
+      ? '<div class="cm-line">' + (rh * 100).toFixed(0) + '% ' + T('of decisions escalated to a human') + '</div>'
+      : '';
+    st.innerHTML = rows + rhLine;
+  }
+}
+
+function _cmCell(kind, n, label) {
+  return '<div class="cmatrix-cell cm-' + kind + '"><span class="cmatrix-n">' + (n || 0) +
+    '</span><span class="cmatrix-k">' + label + '</span></div>';
+}
+
+var _decMode = 'recent';
+async function loadRecentDecisions() {
+  try {
+    // 'review' draws the stratified sampling frame an annotator needs: unlabelled
+    // rows an LLM actually decided (not short-circuited), in random order, so
+    // labelling builds PBQ2 ground truth instead of re-measuring the prefilter.
+    var q = _decMode === 'review'
+      ? '?unlabeled=true&exclude_short_circuit=true&order=random&limit=20'
+      : '?limit=10';
+    var resp = await fetch('/api/soc/decisions' + q);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    var data = await resp.json();
+    var container = document.getElementById('soc-recent-decisions');
+    if (!container) return;
+    var decisions = data.decisions || [];
+    if (!decisions.length) {
+      container.innerHTML = '<span class="loading-inline">' +
+        (_decMode === 'review'
+          ? T('No unlabelled LLM-decided alerts left to review.')
+          : T('No triage decisions yet.')) + '</span>';
+      return;
+    }
+    var statusBadge = {
+      'True_Positive': '<span class="badge badge-danger">TP</span>',
+      'False_Positive': '<span class="badge badge-success">FP</span>',
+      'Requires_Human': '<span class="badge badge-warning">RH</span>',
+    };
+    container.innerHTML = '<div class="decision-table-wrap"><table class="data-table"><thead><tr>' +
+      '<th>' + T('Time') + '</th><th>' + T('IP') + '</th><th>' + T('Status') + '</th><th>' + T('Conf') + '</th>' +
+      '<th>' + T('Type') + '</th><th>' + T('Reasoning') + '</th><th>' + T('Your verdict') + '</th>' +
+      '</tr></thead><tbody>' + decisions.map(function(d) {
+        var ts = d.ts ? new Date(d.ts * 1000).toLocaleTimeString('en-GB') : window.NULL_GLYPH;
+        var badge = statusBadge[d.status] || d.status;
+        var conf = d.confidence !== null ? (d.confidence * 100).toFixed(0) + '%' : window.NULL_GLYPH;
+        var reasoning = window.escapeHtml ? window.escapeHtml((d.reasoning || '').slice(0, 120)) : (d.reasoning || '').slice(0, 120);
+        if ((d.reasoning || '').length > 120) reasoning += '…';
+        return '<tr><td class="mono">' + ts + '</td>' +
+          '<td class="mono">' + window.escapeHtml(d.ip || window.NULL_GLYPH) + '</td>' +
+          '<td>' + badge + '</td>' +
+          '<td>' + conf + '</td>' +
+          '<td>' + window.escapeHtml(d.alert_id ? d.alert_id.split('_')[0] : window.NULL_GLYPH) + '</td>' +
+          '<td class="reasoning-cell">' + reasoning + '</td>' +
+          '<td>' + verdictCell(d) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+    bindVerdictButtons();
+  } catch (e) {
+    _hostFailed('soc-recent-decisions');
+  }
+}
+
+function T(key) { return (window.t || String)(key); }
+
+/* Analyst verdict on one triage decision. The write endpoint
+   (POST /api/soc/feedback/<id>) has existed since the SOC agent shipped, but no
+   control ever called it, so `human_override` was NULL on every row and the
+   PBQ2 false-negative rate and Cohen's kappa had no labelled basis to be
+   computed from. These two buttons are that missing basis. */
+function verdictCell(d) {
+  if (d.human_override === 'correct') return '<span class="badge badge-success">' + T('agreed') + '</span>';
+  if (d.human_override === 'wrong') return '<span class="badge badge-danger">' + T('overruled') + '</span>';
+  if (d.id == null) return '<span class="detail-empty">' + window.NULL_GLYPH + '</span>';
+  return '<span class="verdict-actions">' +
+    '<button type="button" class="btn btn-sm btn-outline soc-verdict" data-id="' + d.id + '" data-verdict="correct" title="' + T('The agent got this right') + '">' +
+    '<i class="fas fa-check" aria-hidden="true"></i></button>' +
+    '<button type="button" class="btn btn-sm btn-outline soc-verdict" data-id="' + d.id + '" data-verdict="wrong" title="' + T('The agent got this wrong') + '">' +
+    '<i class="fas fa-xmark" aria-hidden="true"></i></button>' +
+    '</span>';
+}
+
+function bindVerdictButtons() {
+  document.querySelectorAll('.soc-verdict').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var id = btn.dataset.id, verdict = btn.dataset.verdict;
+      var cell = btn.closest('td');
+      // Disable the pair so a double click cannot post twice.
+      if (cell) cell.querySelectorAll('.soc-verdict').forEach(function(b) { b.disabled = true; });
+      fetch('/api/soc/feedback/' + encodeURIComponent(id), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ override: verdict })
+      }).then(function(r) { return r.json().then(function(b) { return { ok: r.ok, b: b }; }); })
+        .then(function(res) {
+          if (res.ok && res.b && res.b.ok) {
+            if (cell) cell.innerHTML = verdict === 'correct'
+              ? '<span class="badge badge-success">' + T('agreed') + '</span>'
+              : '<span class="badge badge-danger">' + T('overruled') + '</span>';
+            if (window.showToast) window.showToast(T('Verdict recorded'), 'success');
+            // A new label changes the PBQ2 KPIs, so refresh them immediately:
+            // the point of the button is watching that panel become measurable.
+            if (typeof loadPBQ2 === 'function') loadPBQ2();
+          } else {
+            if (cell) cell.querySelectorAll('.soc-verdict').forEach(function(b) { b.disabled = false; });
+            if (window.showToast) window.showToast(T('Could not record verdict'), 'error');
+          }
+        }).catch(function() {
+          if (cell) cell.querySelectorAll('.soc-verdict').forEach(function(b) { b.disabled = false; });
+          if (window.showToast) window.showToast(T('Network error'), 'error');
+        });
+    });
+  });
+}
+
+async function loadPBQ1() {
+  try {
+    var resp = await fetch('/api/soc/pbq1');
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    var data = await resp.json();
+    var levels = data.levels || {};
+    // ResponseLevel (response_pipeline.py): OBSERVE=0, TAG=1, TARPIT=2, BLOCK=3.
+    // This map was off by one, so every tile showed the next band's count and
+    // BLOCK read a key the pipeline can never write, rendering 0 forever.
+    // apply_response returns before _record_hit on OBSERVE, so level 0 is never
+    // stored: that tile states absence rather than a fabricated zero.
+    _setText('pbq1-observe', window.NULL_GLYPH);
+    _setText('pbq1-tag', levels['1'] || '0');
+    _setText('pbq1-tarpit', levels['2'] || '0');
+    _setText('pbq1-block', levels['3'] || '0');
+    // Top blocked IPs list
+    var container = document.getElementById('pbq1-top-blocked');
+    if (!container) return;
+    var blocked = data.top_blocked || [];
+    if (!blocked.length) {
+      container.innerHTML = '<span class="loading-inline">No blocked/tarpitted IPs.</span>';
+      return;
+    }
+    var levelName = {0:'OBSERVE', 1:'TAG', 2:'TARPIT', 3:'BLOCK'};
+    container.innerHTML = '<div class="decision-table-wrap"><table class="data-table"><thead><tr>' +
+      '<th>IP</th><th>Level</th><th>Hits</th><th>Score</th><th>Last Triggered</th>' +
+      '</tr></thead><tbody>' + blocked.map(function(r) {
+        var ln = levelName[r.level] || r.level;
+        var last = r.last_triggered ? new Date(r.last_triggered).toLocaleString('en-GB') : window.NULL_GLYPH;
+        return '<tr><td class="mono">' + window.escapeHtml(r.ip) + '</td>' +
+          '<td><span class="badge badge-danger">' + ln + '</span></td>' +
+          '<td>' + (r.count || 0) + '</td>' +
+          '<td>' + (r.last_score !== null ? r.last_score : window.NULL_GLYPH) + '</td>' +
+          '<td class="mono">' + last + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  } catch (e) {
+    _hostFailed('pbq1-top-blocked');
+  }
+}
+
+var _socRefreshing = false;
+async function loadSOC() {
+  if (_socRefreshing) return;
+  _socRefreshing = true;
+  var icon = document.getElementById('refresh-icon');
+  if (icon) icon.classList.add('fa-spin');
+  try {
+    var resp = await fetch('/api/soc/data');
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    var data = await resp.json();
+    if (data.error) throw new Error(data.error);
+    if (data.computing) {
+      var updated = document.getElementById('last-updated');
+      if (updated) updated.textContent = 'Preparing current SOC snapshot…';
+      setTimeout(loadSOC, 3000);
+      return;
+    }
+    renderSOC(data);
+  } catch (e) {
+    window.showToast && window.showToast('Failed to load SOC data: ' + e.message, 'error');
+    console.error('SOC load error', e);
+  } finally {
+    if (icon) icon.classList.remove('fa-spin');
+    _socRefreshing = false;
+  }
+}
+
+// Initial load
+loadSOC();
+loadPBQ2();
+loadRecentDecisions();
+loadPBQ1();
+
+// Refresh pill · reload all SOC data
+var pill = document.getElementById('refresh-pill');
+if (pill) {
+  pill.addEventListener('click', function() {
+    loadSOC();
+    loadPBQ2();
+    loadRecentDecisions();
+    loadPBQ1();
+  });
+}
+
+// Decision review-mode toggle (Recent / To label): switches the sampling frame
+// the panel fetches, so an analyst can label an unlabelled LLM-decided sample.
+document.querySelectorAll('[data-dec-mode]').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    _decMode = btn.getAttribute('data-dec-mode');
+    document.querySelectorAll('[data-dec-mode]').forEach(function(b) {
+      b.classList.toggle('active', b === btn);
+    });
+    loadRecentDecisions();
+  });
+});
+
+// Auto-refresh every 60s
+setInterval(loadSOC, 60000);
+setInterval(function() { loadPBQ2(); loadRecentDecisions(); loadPBQ1(); }, 60000);
+</script>
+{% endblock %}

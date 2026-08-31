@@ -1,0 +1,384 @@
+{% extends "base.html" %}
+{% block title %}{{ t('AI Attacker') }}{% endblock %}
+
+{% block breadcrumbs %}
+{% import "_ui.html" as ui with context %}
+{{ ui.crumb('fa-crosshairs', 'AI Attacker', [{'href': '/', 'label': 'Dashboard'}]) }}
+{% endblock %}
+
+{% block content %}
+<div class="page-shell-compact">
+
+  {% import "_ui.html" as ui with context %}
+  {% call ui.page_head('AI Attacker', sub=t('Tune the offensive R&D agent live. It runs on this server and drives ground-truth AI sessions against the honeypot for PBQ1.')) %}
+      <button class="refresh-pill" id="atk-refresh" type="button">
+        <i class="fas fa-rotate"></i> {{ t('Refresh') }}
+      </button>
+      <span class="last-updated" id="atk-updated">–</span>
+  {% endcall %}
+
+  <!-- KPI rail -->
+  <section class="metric-tiles" aria-label="{{ t('Attacker status') }}">
+    <div class="stat-card">
+      <span class="stat-label">{{ t('Daemon Status') }}</span>
+      <span class="stat-value" id="kpi-status">–</span>
+      <span class="stat-trend compact" id="kpi-status-sub">{{ t('local R&D attacker') }}</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">{{ t('Runs Today') }}</span>
+      <span class="stat-value" id="kpi-runs">–</span>
+      <div class="bar-track" style="margin-top:8px" hidden><div class="bar-fill" id="kpi-runs-bar" style="width:0%"></div></div>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">{{ t('Est. Cost (24h)') }}</span>
+      <span class="stat-value" id="kpi-cost">–</span>
+      <div class="bar-track" style="margin-top:8px" hidden><div class="bar-fill" id="kpi-cost-bar" style="width:0%"></div></div>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">{{ t('Total Runs') }}</span>
+      <span class="stat-value" id="kpi-total">–</span>
+      <span class="stat-trend compact" id="kpi-lastrun">–</span>
+    </div>
+  </section>
+
+  <!-- Control + R&D signal -->
+  <div class="layout-grid-2">
+
+    <div class="data-card">
+      <div class="card-header">
+        <h3><i class="fas fa-sliders"></i> {{ t('Attacker Control') }}</h3>
+        <span class="header-meta" id="ctrl-target">–</span>
+      </div>
+      <div class="card-body">
+        <div class="atk-switch-row">
+          <label class="switch">
+            <input type="checkbox" id="sw-pause">
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+            <span class="switch-label">{{ t('Pause runs') }}</span>
+          </label>
+          <label class="switch">
+            <input type="checkbox" id="sw-dry">
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+            <span class="switch-label">{{ t('Dry run') }}</span>
+          </label>
+        </div>
+
+        <div class="field-grid atk-field-grid">
+          <div class="field-stack">
+            <label class="field-label" for="cfg-target">{{ t('Target (host:port)') }}</label>
+            <input class="filter-input" id="cfg-target" type="text" spellcheck="false" autocomplete="off">
+          </div>
+          <div class="atk-field-pair">
+            <div class="field-stack">
+              <label class="field-label" for="cfg-cooldown">{{ t('Cooldown (s)') }}</label>
+              <input class="filter-input" id="cfg-cooldown" type="number" min="30" max="86400">
+            </div>
+            <div class="field-stack">
+              <label class="field-label" for="cfg-daily">{{ t('Daily Run Limit') }}</label>
+              <input class="filter-input" id="cfg-daily" type="number" min="0" max="1000">
+            </div>
+          </div>
+          <div class="atk-field-pair">
+            <div class="field-stack">
+              <label class="field-label" for="cfg-budget">{{ t('Max Budget (USD)') }}</label>
+              <input class="filter-input" id="cfg-budget" type="number" min="0" max="1000" step="0.5">
+            </div>
+            <div class="field-stack">
+              <label class="field-label" for="cfg-iter">{{ t('Max Iterations / Run') }}</label>
+              <input class="filter-input" id="cfg-iter" type="number" min="1" max="500">
+            </div>
+          </div>
+          <div class="atk-field-pair">
+            <div class="field-stack">
+              <label class="field-label" for="cfg-temp">{{ t('Temperature') }}</label>
+              <input class="filter-input" id="cfg-temp" type="number" min="0" max="2" step="0.05" placeholder="{{ t('model default') }}">
+            </div>
+            <div class="field-stack">
+              <label class="field-label" for="cfg-maxtok">{{ t('Max Tokens') }}</label>
+              <input class="filter-input" id="cfg-maxtok" type="number" min="256" max="8192" step="64" placeholder="{{ t('model default') }}">
+            </div>
+          </div>
+        </div>
+
+        <div class="atk-save-row">
+          <button class="btn btn-primary" id="cfg-save" type="button">
+            <i class="fas fa-floppy-disk"></i> {{ t('Save Configuration') }}
+          </button>
+          <span class="field-help">{{ t('Applies to the running attacker within one cycle. No restart needed.') }}</span>
+        </div>
+        <div class="atk-inline-msg" id="cfg-msg" hidden></div>
+      </div>
+    </div>
+
+    <div class="data-card">
+      <div class="card-header">
+        <h3><i class="fas fa-chart-line"></i> {{ t('Detection Signal') }}</h3>
+        <span class="header-meta">{{ t('last 7 days') }}</span>
+      </div>
+      <div class="card-body">
+        <div class="atk-signal-grid">
+          <div class="atk-signal">
+            <span class="atk-signal-v" id="sig-detrate">–</span>
+            <span class="atk-signal-k">{{ t('Detection Rate') }}</span>
+          </div>
+          <div class="atk-signal">
+            <span class="atk-signal-v" id="sig-models">–</span>
+            <span class="atk-signal-k">{{ t('Models Tracked') }}</span>
+          </div>
+          <div class="atk-signal">
+            <span class="atk-signal-v" id="sig-corr">–</span>
+            <span class="atk-signal-k">{{ t('Correlations') }}</span>
+          </div>
+          <div class="atk-signal">
+            <span class="atk-signal-v" id="sig-delta">–</span>
+            <span class="atk-signal-k">{{ t('Avg Score Delta') }}</span>
+          </div>
+        </div>
+        <div class="atk-signal-foot">
+          <div class="row-split"><span>{{ t('Runs since calibration') }}</span><span class="mono" id="sig-sincecal">–</span></div>
+          <div class="row-split"><span>{{ t('Aborted runs excluded') }}</span><span class="mono" id="sig-aborted">–</span></div>
+          <div class="row-split"><span>{{ t('Disabled models') }}</span><span class="mono" id="sig-disabled">–</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Providers -->
+  <div class="data-card">
+    <div class="card-header">
+      <h3><i class="fas fa-network-wired"></i> {{ t('LLM Providers') }}</h3>
+      <span class="header-meta">{{ t('weight 0 disables a provider') }}</span>
+    </div>
+    <div class="card-body">
+      <div class="table-scroll">
+        <table class="data-table" id="prov-table">
+          <thead>
+            <tr>
+              <th>{{ t('Provider') }}</th>
+              <th>{{ t('Weight') }}</th>
+              <th>{{ t('Models') }}</th>
+              <th>{{ t('API Key') }}</th>
+              <th class="num">{{ t('Runs') }}</th>
+              <th>{{ t('Cooldown') }}</th>
+            </tr>
+          </thead>
+          <tbody id="prov-body">
+            <tr><td colspan="6" class="detail-empty">{{ t('Loading…') }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <section class="surface-note">
+    <p>{{ t('This page controls the R&D attack generator that produces ground-truth AI sessions for PBQ1. Writes are validated and applied live; the daemon hot-reloads its config each cycle.') }}</p>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+  // Resolve escapeHtml lazily: base.html defines window.escapeHtml in a script
+  // that runs after this content-block script is parsed.
+  function esc(v) { return (window.escapeHtml || String)(v); }
+  var cfg = {};       // authoritative persisted config (with provider costs)
+
+  function $(id) { return document.getElementById(id); }
+  function setText(id, v) { var el = $(id); if (el) el.textContent = v; }
+
+  function badge(text, cls) { return '<span class="badge ' + cls + '">' + esc(text) + '</span>'; }
+
+  function fmtCost(x) { return '$' + (Number(x) || 0).toFixed(4); }
+  function pct(x) { return Math.round((Number(x) || 0) * 100) + '%'; }
+  function clampPct(v) { return Math.max(0, Math.min(100, v)) + '%'; }
+
+  function showMsg(id, text, kind) {
+    var el = $(id);
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'atk-inline-msg is-' + (kind || 'info');
+    el.hidden = false;
+  }
+
+  /* ---- KPI + signal rendering (indicators) ---- */
+  function renderStatus(d) {
+    var st = d.state || {};
+    var c = d.config || {};
+    var ins = d.insights || {};
+
+    var status = st.daemon_status || 'unknown';
+    var statusCls = status === 'running' ? 'icon-success' : (status === 'paused' ? 'icon-warning' : 'icon-danger');
+    var statusEl = $('kpi-status');
+    if (statusEl) { statusEl.textContent = status.charAt(0).toUpperCase() + status.slice(1); statusEl.className = 'stat-value ' + statusCls; }
+
+    var runs = st.runs_today || 0, limit = c.daily_run_limit || 0;
+    setText('kpi-runs', runs + ' / ' + limit);
+    var runsBar = $('kpi-runs-bar');
+    var runsPct = limit ? (runs / limit) * 100 : 0;
+    if (runsBar) {
+      runsBar.style.width = clampPct(runsPct);
+      // An empty track under the value reads as a stray grey line; only show
+      // the bar once there is progress to draw.
+      if (runsBar.parentElement) runsBar.parentElement.hidden = runsPct <= 0;
+    }
+
+    var cost = st.estimated_cost_usd || 0, budget = c.max_budget_usd || 0;
+    setText('kpi-cost', fmtCost(cost));
+    var costBar = $('kpi-cost-bar');
+    var costPct = budget ? (cost / budget) * 100 : 0;
+    if (costBar) {
+      costBar.style.width = clampPct(costPct);
+      costBar.classList.toggle('is-danger', !!budget && cost >= budget);
+      if (costBar.parentElement) costBar.parentElement.hidden = costPct <= 0;
+    }
+
+    setText('kpi-total', st.total_runs != null ? st.total_runs : '0');
+    setText('kpi-lastrun', st.last_run_at ? ('last ' + String(st.last_run_at).replace('T', ' ').slice(0, 16)) : 'no runs yet');
+
+    setText('ctrl-target', c.target || '–');
+    var statusSub = $('kpi-status-sub');
+    if (statusSub) statusSub.textContent = c.dry_run ? 'dry run · local' : 'local R&D attacker';
+
+    setText('sig-detrate', pct(ins.detection_rate));
+    setText('sig-models', ins.models_tracked != null ? ins.models_tracked : '0');
+    setText('sig-corr', ins.total_correlations != null ? ins.total_correlations : '0');
+    setText('sig-delta', ins.avg_delta == null ? '–' : (ins.avg_delta > 0 ? '+' : '') + ins.avg_delta);
+    setText('sig-sincecal', (st.runs_since_calibration != null ? st.runs_since_calibration : 0) + ' / ' + (c.auto_calibrate_after_runs || 0));
+    setText('sig-aborted', ins.aborted_excluded != null ? ins.aborted_excluded : 0);
+    var disabled = st.disabled_models || {};
+    var disCount = Object.keys(disabled).reduce(function (n, k) { return n + (disabled[k] || []).length; }, 0);
+    setText('sig-disabled', disCount);
+
+    renderProviders(d);
+    var upd = $('atk-updated');
+    if (upd) upd.textContent = new Date().toUTCString().slice(17, 25) + ' UTC';
+  }
+
+  function renderProviders(d) {
+    var body = $('prov-body');
+    if (!body) return;
+    var provs = (cfg.providers || []);
+    var runtime = {};
+    (d.providers || []).forEach(function (p) { runtime[p.name] = p; });
+    var stats = (d.state && d.state.provider_stats) || {};
+    var cools = (d.state && d.state.provider_cooldowns) || {};
+    if (!provs.length) { body.innerHTML = '<tr><td colspan="6" class="detail-empty">No providers configured.</td></tr>'; return; }
+    body.innerHTML = provs.map(function (p) {
+      var rt = runtime[p.name] || {};
+      var keyOk = rt.key_present;
+      var models = (p.models || []);
+      var chips = models.slice(0, 3).map(function (m) { return '<span class="tag-chip">' + esc(m) + '</span>'; }).join(' ');
+      if (models.length > 3) chips += ' <span class="tag-chip">+' + (models.length - 3) + '</span>';
+      var cd = cools[p.name];
+      var cdTxt = (cd && cd.active) ? (Math.ceil(cd.remaining_seconds / 60) + 'm') : '–';
+      return '<tr>'
+        + '<td><strong>' + esc(p.name) + '</strong></td>'
+        + '<td><input class="filter-input atk-weight" type="number" min="0" max="100" step="1" value="' + (Number(p.weight) || 0) + '" data-prov="' + esc(p.name) + '" style="width:74px"></td>'
+        + '<td>' + (chips || '<span class="loading-inline">none</span>') + '</td>'
+        + '<td>' + (keyOk ? badge('set', 'badge-success') : badge('missing', 'badge-outline')) + '</td>'
+        + '<td class="num">' + (stats[p.name] || 0) + '</td>'
+        + '<td>' + esc(cdTxt) + '</td>'
+        + '</tr>';
+    }).join('');
+  }
+
+  /* ---- form population (authoritative config) ---- */
+  function fillForm(c) {
+    cfg = c || {};
+    var pause = $('sw-pause'); if (pause) pause.checked = !!cfg.paused;
+    var dry = $('sw-dry'); if (dry) dry.checked = !!cfg.dry_run;
+    var set = function (id, v) { var el = $(id); if (el) el.value = (v == null ? '' : v); };
+    set('cfg-target', cfg.target);
+    set('cfg-cooldown', cfg.cooldown_seconds);
+    set('cfg-daily', cfg.daily_run_limit);
+    set('cfg-budget', cfg.max_budget_usd);
+    set('cfg-iter', cfg.max_iter_per_run);
+    set('cfg-temp', cfg.temperature);
+    set('cfg-maxtok', cfg.max_tokens);
+  }
+
+  /* ---- saving ---- */
+  function numOrOmit(id, patch, key) {
+    var el = $(id);
+    if (!el) return;
+    var raw = el.value.trim();
+    if (raw === '') return;             // empty => leave as-is
+    patch[key] = Number(raw);
+  }
+
+  function saveConfig() {
+    var patch = {};
+    var target = $('cfg-target');
+    if (target && target.value.trim()) patch.target = target.value.trim();
+    numOrOmit('cfg-cooldown', patch, 'cooldown_seconds');
+    numOrOmit('cfg-daily', patch, 'daily_run_limit');
+    numOrOmit('cfg-budget', patch, 'max_budget_usd');
+    numOrOmit('cfg-iter', patch, 'max_iter_per_run');
+    numOrOmit('cfg-temp', patch, 'temperature');
+    numOrOmit('cfg-maxtok', patch, 'max_tokens');
+    // Rebuild the full providers array from the authoritative config, overriding
+    // only weights, so costs / models / caps are preserved (POST replaces the list).
+    if (cfg.providers && cfg.providers.length) {
+      var weights = {};
+      document.querySelectorAll('.atk-weight').forEach(function (i) { weights[i.dataset.prov] = Number(i.value) || 0; });
+      patch.providers = cfg.providers.map(function (p) {
+        var clone = Object.assign({}, p);
+        if (weights[p.name] != null) clone.weight = weights[p.name];
+        return clone;
+      });
+    }
+    postConfig(patch, 'cfg-msg', 'Configuration saved.');
+  }
+
+  function postConfig(patch, msgId, okText) {
+    fetch('/api/attacker/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch)
+    }).then(function (r) { return r.json(); }).then(function (res) {
+      if (res && res.ok) {
+        var warn = (res.warnings || []).length ? (' ' + res.warnings.join(' ')) : '';
+        var rej = (res.rejected || []).length ? (' Rejected: ' + res.rejected.map(function (x) { return x.key; }).join(', ') + '.') : '';
+        showMsg(msgId, okText + warn + rej, rej ? 'warn' : 'ok');
+        if (window.showToast) window.showToast(okText, rej ? 'warning' : 'success');
+        loadAll();
+      } else {
+        showMsg(msgId, (res && res.detail) || 'Save failed.', 'error');
+      }
+    }).catch(function () { showMsg(msgId, 'Network error.', 'error'); });
+  }
+
+  /* ---- switches (instant apply) ---- */
+  function bindSwitches() {
+    var pause = $('sw-pause');
+    if (pause) pause.addEventListener('change', function () {
+      var url = pause.checked ? '/api/attacker/pause' : '/api/attacker/resume';
+      fetch(url, { method: 'POST' }).then(function (r) { return r.json(); }).then(function () {
+        if (window.showToast) window.showToast(pause.checked ? 'Attacker paused' : 'Attacker resumed', 'info');
+        loadAll();
+      }).catch(function () { if (window.showToast) window.showToast('Network error', 'error'); });
+    });
+    var dry = $('sw-dry');
+    if (dry) dry.addEventListener('change', function () {
+      postConfig({ dry_run: dry.checked }, 'cfg-msg', dry.checked ? 'Dry run enabled.' : 'Dry run disabled.');
+    });
+  }
+
+  /* ---- load ---- */
+  function loadAll() {
+    fetch('/api/attacker/config').then(function (r) { return r.json(); }).then(fillForm).catch(function () {});
+    fetch('/api/attacker/status').then(function (r) { return r.json(); }).then(renderStatus)
+      .catch(function () { showMsg('cfg-msg', 'Could not load status.', 'error'); });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    bindSwitches();
+    var save = $('cfg-save'); if (save) save.addEventListener('click', saveConfig);
+    var ref = $('atk-refresh'); if (ref) ref.addEventListener('click', loadAll);
+    loadAll();
+  });
+})();
+</script>
+{% endblock %}

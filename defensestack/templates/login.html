@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="{{ locale }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="{{ t('DefenseStack SIEM sign in.') }}">
+  <title>{{ t('Sign in') }}</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <!-- Same pre-paint shell state as base.html: the login page is a standalone
+       shell and used to hardcode the dark theme, so a light-theme operator got
+       a dark login on every visit. -->
+  <script>(function(){try{var r=document.documentElement,t=localStorage.getItem('ds-theme')||'dark';if(t!=='modern')t='dark';r.classList.add('theme-'+t);}catch(e){document.documentElement.classList.add('theme-dark');}})();</script>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/vendor/fonts/libre-franklin-var-latin.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/vendor/fonts/ibm-plex-mono-400-latin.woff2">
+  <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css?v=20260830c">
+  <link rel="stylesheet" href="/static/style.css?v=20260830c">
+</head>
+<body>
+  <div class="login-page-shell">
+    <main class="login-panel" aria-labelledby="login-title">
+      <section class="login-panel-form">
+        <div class="login-brand">
+          <span class="login-brand-mark"><i class="fas fa-shield-halved" aria-hidden="true"></i></span>
+          <span>DefenseStack <small>AISecLab</small></span>
+        </div>
+        <div class="login-heading">
+          <h1 id="login-title">{{ t('Sign in') }}</h1>
+        </div>
+
+        {% if error %}
+        <div class="alert alert-danger login-error">
+          <i class="fas fa-exclamation-circle alert-icon"></i>
+          <div>
+            <strong class="alert-title">{{ t('Login failed') }}</strong>
+            <p class="alert-copy">{{ error }}</p>
+          </div>
+        </div>
+        {% endif %}
+
+        <form method="POST" action="/login" class="login-form-grid">
+          <input type="hidden" name="csrf_token" value="{{ login_csrf_token }}">
+          <div class="login-form-field">
+            <label>{{ t('Username') }}</label>
+            <div class="input-wrap">
+              <input type="text" name="username" required autofocus autocomplete="username">
+            </div>
+          </div>
+
+          <div class="login-form-field">
+            <label>{{ t('Password') }}</label>
+            <div class="input-wrap">
+              <input type="password" name="password" id="password-input" required autocomplete="current-password">
+              <button type="button" class="input-toggle" id="toggle-password" title="{{ t('Show password') }}">
+                <i class="fas fa-eye" id="toggle-icon"></i>
+              </button>
+            </div>
+            <div class="caps-warning" id="caps-warning">
+              <i class="fas fa-exclamation-triangle"></i> {{ t('Caps Lock is on') }}
+            </div>
+          </div>
+
+          <button type="submit" class="btn-login">{{ t('Continue') }} <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+        </form>
+        <p class="login-security-note"><i class="fas fa-lock" aria-hidden="true"></i> {{ t('Local admin session. Nothing leaves this host.') }}</p>
+      </section>
+    </main>
+  </div>
+
+  <script>
+  (function() {
+    // The theme class is applied to <html> by the head script above, before the
+    // first paint. Nothing to do here but clear a class an older build may have
+    // left on <body>, which would otherwise win over the current theme.
+    document.body.classList.remove('theme-cyber', 'theme-dark', 'theme-modern');
+
+    var pwInput = document.getElementById('password-input');
+    var toggleBtn = document.getElementById('toggle-password');
+    var toggleIcon = document.getElementById('toggle-icon');
+    var capsWarning = document.getElementById('caps-warning');
+
+    if (toggleBtn && pwInput) {
+      toggleBtn.addEventListener('click', function() {
+        var isHidden = pwInput.type === 'password';
+        pwInput.type = isHidden ? 'text' : 'password';
+        toggleIcon.className = isHidden ? 'fas fa-eye-slash' : 'fas fa-eye';
+        toggleBtn.title = isHidden ? 'Hide password' : 'Show password';
+      });
+    }
+
+    if (pwInput && capsWarning) {
+      pwInput.addEventListener('keydown', function(e) {
+        if (e.getModifierState && e.getModifierState('CapsLock')) {
+          capsWarning.classList.add('show');
+        } else {
+          capsWarning.classList.remove('show');
+        }
+      });
+      pwInput.addEventListener('keyup', function(e) {
+        if (e.getModifierState && e.getModifierState('CapsLock')) {
+          capsWarning.classList.add('show');
+        } else {
+          capsWarning.classList.remove('show');
+        }
+      });
+    }
+  })();
+  </script>
+<script src="/static/fp.js" defer></script>
+</body>
+</html>

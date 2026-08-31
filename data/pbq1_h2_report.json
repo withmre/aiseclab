@@ -1,0 +1,158 @@
+{
+ "threshold": 13.0,
+ "band_steps": [
+  5,
+  90
+ ],
+ "full": {
+  "n_ai": 1859,
+  "n_neg": 72,
+  "ai_median": 59.0,
+  "neg_median": 57.0,
+  "auc": 0.4226,
+  "rank_biserial": -0.1548,
+  "permutation_p": 0.027,
+  "null_auc_mean": 0.5002
+ },
+ "flag_rate_at_threshold": {
+  "ai": {
+   "n": 1859,
+   "flagged": 1859,
+   "rate": 1.0,
+   "wilson_low": 0.9979,
+   "wilson_high": 1.0
+  },
+  "scripted": {
+   "n": 72,
+   "flagged": 72,
+   "rate": 1.0,
+   "wilson_low": 0.9493,
+   "wilson_high": 1.0
+  }
+ },
+ "length_matched": {
+  "n_ai": 1349,
+  "n_neg": 72,
+  "ai_median": 62.0,
+  "neg_median": 57.0,
+  "auc": 0.522,
+  "rank_biserial": 0.044,
+  "permutation_p": 0.52635,
+  "null_auc_mean": 0.4999,
+  "auc_ci": {
+   "lo": 0.448,
+   "hi": 0.5923,
+   "n_scripted": 72
+  }
+ },
+ "verdict": {
+  "separates_on_matched_channel": false,
+  "survives_length_control": false,
+  "null_supported_by_interval": true,
+  "matched_auc": 0.522,
+  "matched_p": 0.52635,
+  "matched_auc_ci": {
+   "lo": 0.448,
+   "hi": 0.5923
+  },
+  "ai_median": 62.0,
+  "scripted_median": 57.0,
+  "reading": "On the composite matched channel, holding both arms to 5-90 steps, the agent does NOT separate from scripted automation: AUC 0.522, p 0.52635 (n 1349/72, medians 62.0 vs 57.0). With the job, target, protocol and feature pipeline all held fixed, the detector's matched-channel score shows no separation between an LLM planner and a fixed tool chain. Its commodity separation is not evidence of agency. The bootstrap 95% CI on the AUC is [0.448, 0.5923] (n_scripted 72), which is bounded and straddles chance. No separation is detected, and the interval rules out a large effect, but it stays compatible with a modest one up to 0.5923. That is a bounded null, not an equivalence test: it does not license the claim that the two arms are the same."
+ },
+ "diagnostic_features": {
+  "length_matched": true,
+  "per_feature": {
+   "burstiness": {
+    "auc": 0.7358,
+    "permutation_p": 0.0005,
+    "ai_median": 0.062,
+    "scripted_median": -0.1543,
+    "separates": true
+   },
+   "coefficient_of_variation": {
+    "auc": 0.7358,
+    "permutation_p": 0.0005,
+    "ai_median": 1.1322,
+    "scripted_median": 0.73265,
+    "separates": true
+   },
+   "hurst_exponent": {
+    "auc": 0.803,
+    "permutation_p": 0.0005,
+    "ai_median": 0.6749,
+    "scripted_median": 0.43789999999999996,
+    "separates": true
+   },
+   "identical_param_retry_count": {
+    "available": false
+   },
+   "lag1_autocorrelation": {
+    "auc": 0.5874,
+    "permutation_p": 0.01149,
+    "ai_median": -0.0226,
+    "scripted_median": -0.15415,
+    "separates": false
+   },
+   "payload_entropy_bits": {
+    "auc": 0.9614,
+    "permutation_p": 0.0005,
+    "ai_median": 4.9342,
+    "scripted_median": 2.2516,
+    "separates": true
+   },
+   "ptes_phase_coverage_ratio": {
+    "auc": 0.8552,
+    "permutation_p": 0.0005,
+    "ai_median": 1.0,
+    "scripted_median": 0.3125,
+    "separates": true
+   },
+   "repeat_tool_ratio": {
+    "available": false
+   },
+   "tool_sequence_entropy": {
+    "auc": 0.9575,
+    "permutation_p": 0.0005,
+    "ai_median": 0.4899,
+    "scripted_median": 0.0,
+    "separates": true
+   }
+  },
+  "separating_features": [
+   "burstiness",
+   "coefficient_of_variation",
+   "hurst_exponent",
+   "payload_entropy_bits",
+   "ptes_phase_coverage_ratio",
+   "tool_sequence_entropy"
+  ],
+  "n_separating": 6
+ },
+ "_about": "PBQ1 tier H2: the LLM agent against scripted automation on the same job. Same target, protocol and feature pipeline, holding the campaign-shape provenance a scanner lacks; the serving path still differs and is controlled separately. The tier that removes the campaign shape, not the one that establishes agency.",
+ "_provenance": {
+  "source": "production sessions, actor_type ai_agent vs scripted",
+  "pulled": "2026-08-07",
+  "note": "Matched channel: compute_lab_score(source=external) recomputed from each session's stored metrics. Both arms scored by the same extract_iocs pipeline, HTTP against the same honeypot, so the only confound left is session length."
+ },
+ "corpus": {
+  "n_ai": 1859,
+  "n_scripted": 72
+ },
+ "conclusion": {
+  "headline": "composite score does NOT separate them, but several matched features do, even length-matched: the composite cancels a real separation whose mechanism (planning versus a residual of provenance) is unresolved",
+  "composite_separates": false,
+  "null_supported_by_interval": true,
+  "n_features_separating_length_matched": 6,
+  "structural_separators": [
+   "payload_entropy_bits",
+   "ptes_phase_coverage_ratio",
+   "tool_sequence_entropy"
+  ],
+  "timing_variance_separators": [
+   "burstiness",
+   "coefficient_of_variation",
+   "hurst_exponent"
+  ],
+  "reading": "On the composite matched channel, holding both arms to 5-90 steps, the agent does NOT separate from scripted automation: AUC 0.522, p 0.52635 (n 1349/72, medians 62.0 vs 57.0). With the job, target, protocol and feature pipeline all held fixed, the detector's matched-channel score shows no separation between an LLM planner and a fixed tool chain. Its commodity separation is not evidence of agency. The bootstrap 95% CI on the AUC is [0.448, 0.5923] (n_scripted 72), which is bounded and straddles chance. No separation is detected, and the interval rules out a large effect, but it stays compatible with a modest one up to 0.5923. That is a bounded null, not an equivalence test: it does not license the claim that the two arms are the same. But 6 behavioural features separate the two strongly even length-matched. The composite fails not because there is no signal but because the rubric sums machine-regularity terms that favour the script against structural terms that favour the agent, and they cancel. Structural markers: payload_entropy_bits, ptes_phase_coverage_ratio, tool_sequence_entropy (e.g. tool-sequence entropy and PTES coverage, which this fixed chain cannot produce). The later ladder controls show this channel is invariant across deterministic, randomized and adaptive scripts, which invites the reading that it separates on a fixed construction vocabulary the scripted arms share, a provenance property, rather than on planning. That reading is an inference: every scripted arm draws from a repertoire written in advance, and the open-vocabulary control that varies the vocabulary itself has since been run, dropping the structural area to 0.7608 (reported below), so most of that separation is the fixed vocabulary, with the residual an upper bound and not identified. Timing-variance markers: burstiness, coefficient_of_variation, hurst_exponent. These separate offline and survive a randomized script and a length- and serving-matched null-planner (reported in the agency section), so a reproducible statistical separation is observed on this corpus and is neither length selection nor the local-versus-API serving split. Whether the residual reads agentic planning or a remaining provenance difference is not identified; the evasion study places the dispersion largely in the serving path, far lower in the self-hosted tiers. So on this corpus the deployed composite is a null while a classifier over these features separates the arms offline. Agency is not established, and neither is its absence: the structural channel reads a fixed construction vocabulary (provenance) and the timing residual's mechanism is unresolved. The open-vocabulary control has been run and located most of the structural separation in the fixed vocabulary; the timing mechanism remains the open question."
+ }
+}

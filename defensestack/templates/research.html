@@ -1,0 +1,487 @@
+{% extends "base.html" %}
+{% block title %}{{ t('Research') }}{% endblock %}
+
+{% block breadcrumbs %}
+{% import "_ui.html" as ui with context %}
+{{ ui.crumb('fa-microscope', 'Research Highlights', [{'href': '/', 'label': 'Dashboard'}]) }}
+{% endblock %}
+
+{% block content %}
+<div class="page-shell-compact">
+
+{% import "_ui.html" as ui with context %}
+{% call ui.page_head('Research Highlights', sub=t('Quantifying how an autonomous AI attacker differs from a human pentester, measured on real honeypot traffic.')) %}
+    <button class="refresh-pill" id="research-refresh" title="{{ t('Reload the latest figures') }}">
+      <i class="fas fa-sync-alt" id="research-refresh-icon"></i> {{ t('Refresh') }}
+    </button>
+    <span class="last-updated" id="research-updated" title="{{ t('Snapshot time') }}">{{ t('Loading…') }}</span>
+{% endcall %}
+
+<section class="research-lead" aria-label="{{ t('Headline results') }}">
+  <div class="lead-stat lead-primary">
+    <span class="lead-value" id="hero-auc">–</span>
+    <span class="lead-label">{{ t('Behavioural AUC') }}</span>
+    <!-- The per-class sample size sits with the headline figure on purpose: the
+         non-AI class is small, and an AUC read without its n invites more
+         confidence than the corpus supports. -->
+    <span class="lead-note" id="hero-auc-n">{{ t('human vs AI separability') }}</span>
+  </div>
+  <div class="lead-stat">
+    <span class="lead-value" id="hero-fp">–</span>
+    <span class="lead-label">{{ t('False alarms') }}</span>
+    <span class="lead-note">{{ t('on the verified human baseline') }}</span>
+  </div>
+  <div class="lead-stat">
+    <span class="lead-value" id="hero-recall">–</span>
+    <span class="lead-label">{{ t('Best-case recall') }}</span>
+    <span class="lead-note">{{ t('AI agents caught') }}</span>
+  </div>
+  <div class="lead-stat">
+    <span class="lead-value" id="hero-sessions">–</span>
+    <span class="lead-label">{{ t('Sessions analysed') }}</span>
+    <span class="lead-note">{{ t('labelled behavioural corpus') }}</span>
+  </div>
+  <div class="lead-stat">
+    <span class="lead-value" id="hero-rag">–</span>
+    <span class="lead-label">{{ t('Knowledge base') }}</span>
+    <span class="lead-note">{{ t('documents in the SOC RAG') }}</span>
+  </div>
+</section>
+
+<div class="data-card">
+  <div class="card-header">
+    <h3><i class="fas fa-diagram-project"></i> {{ t('Behavioural detection · PBQ1') }}</h3>
+    <div class="header-meta research-meta" id="pbq1-meta">{{ t('calibrating…') }}</div>
+  </div>
+  <div class="dashboard-analytics-body research-split">
+    <section class="analytics-pane" aria-label="{{ t('Most discriminative behavioural signals') }}">
+      <div class="pane-label">{{ t('Most discriminative signals · per-feature AUC') }}</div>
+      <div id="pbq1-features"><span class="loading-inline">{{ t('Loading results…') }}</span></div>
+    </section>
+    <section class="analytics-pane analytics-mix" aria-label="{{ t('Confusion matrix at the applied threshold') }}">
+      <div class="pane-label">{{ t('Confusion at the applied threshold') }}</div>
+      <div id="pbq1-confusion"><span class="loading-inline">{{ t('Loading results…') }}</span></div>
+    </section>
+  </div>
+  <div class="research-operating" id="pbq1-operating" hidden></div>
+</div>
+
+<div class="data-card">
+  <div class="card-header">
+    <h3><i class="fas fa-user-shield"></i> {{ t('Autonomous SOC triage · PBQ2') }}</h3>
+    <div class="header-meta research-meta" id="pbq2-meta"></div>
+  </div>
+  <div class="card-body">
+    <div class="triage-row" id="pbq2-grid">
+      <span class="loading-inline">{{ t('Loading triage quality…') }}</span>
+    </div>
+  </div>
+</div>
+
+<div class="data-card">
+  <div class="card-header">
+    <h3><i class="fas fa-chart-line"></i> {{ t('Model drift · detector ml_prob') }}</h3>
+    <div class="header-meta research-meta" id="ml-drift-meta"></div>
+  </div>
+  <div class="card-body">
+    <div class="triage-row" id="ml-drift-grid">
+      <span class="loading-inline">{{ t('Loading drift…') }}</span>
+    </div>
+  </div>
+</div>
+
+<section class="research-notes" aria-label="{{ t('Methodology') }}">
+  <h2>{{ t('How these numbers are measured') }}</h2>
+  <div class="research-notes-body" id="research-method">
+    <span class="loading-inline">{{ t('Loading methodology…') }}</span>
+  </div>
+</section>
+
+</div>
+
+<script>
+(function() {
+  "use strict";
+
+  var FEATURE_LABELS = {
+    backoff_regularity: "Backoff regularity",
+    tool_sequence_entropy: "Tool sequence entropy",
+    lag1_autocorrelation: "Lag-1 autocorrelation",
+    burstiness: "Burstiness",
+    pivot_speed_ms: "Pivot speed",
+    payload_lexical_diversity: "Payload lexical diversity",
+    actions_per_minute: "Actions per minute",
+    payload_entropy_bits: "Payload entropy",
+    coefficient_of_variation: "Timing coeff. of variation",
+    pause_ratio: "Pause ratio",
+    inter_step_gap_ms: "Inter-step gap"
+  };
+
+  function humanize(key) {
+    if (FEATURE_LABELS[key]) return FEATURE_LABELS[key];
+    return key.replace(/_/g, " ").replace(/\b\w/g, function(c) { return c.toUpperCase(); });
+  }
+
+  function pct(x, digits) {
+    if (x === null || x === undefined || isNaN(x)) return window.NULL_GLYPH;
+    return (x * 100).toFixed(digits === undefined ? 0 : digits) + "%";
+  }
+
+  function num(x) {
+    if (x === null || x === undefined || isNaN(x)) return window.NULL_GLYPH;
+    return String(x);
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function setText(id, html) {
+    var el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+  }
+
+  function renderLead(d) {
+    var p1 = d.pbq1 || {}, sc = d.scale || {};
+    setText("hero-auc", p1.composite_auc != null ? Number(p1.composite_auc).toFixed(3) : window.NULL_GLYPH);
+    var op = p1.operating_point || {};
+    setText("hero-fp", op.fp != null ? String(op.fp) : window.NULL_GLYPH);
+    var best = p1.optimal_point || p1.operating_point || {};
+    setText("hero-recall", best.recall != null ? pct(best.recall) : window.NULL_GLYPH);
+    setText("hero-sessions", sc.total_sessions != null ? String(sc.total_sessions) : window.NULL_GLYPH);
+    setText("hero-rag", sc.rag_documents != null ? String(sc.rag_documents) : window.NULL_GLYPH);
+    // Carry the per-class n with the headline AUC. A separability figure whose
+    // minority class holds a couple of dozen sessions must not read as settled,
+    // so the imbalance is stated wherever the number is.
+    // Provenance leads, then the interval. Two separate things can make this
+    // AUC unpublishable and the note has to say which one applies.
+    //
+    // The negative class can be entirely manufactured, and then no interval
+    // helps: the figure does not measure human-versus-AI detection at all.
+    // Separately, the bootstrap interval can be degenerate, which is worse
+    // than having none, because "1.000 to 1.000" reads as certainty exactly
+    // where the evidence is thinnest.
+    var neg = p1.negatives || {};
+    var ci = p1.composite_auc_ci95;
+    var lead = "";
+    if (neg.real === 0) {
+      lead = window.t("not a detection result: ") + num(neg.synthetic || 0) +
+        window.t(" synthetic seeds, 0 real humans");
+    } else if (ci && ci.degenerate) {
+      lead = window.t("interval degenerate at n = ") + num(ci.n_neg) + window.t(" negatives");
+    } else if (ci && ci.lo != null && ci.hi != null) {
+      lead = window.t("95% CI ") + Number(ci.lo).toFixed(3) + window.t(" to ") + Number(ci.hi).toFixed(3);
+    }
+    if (p1.human_samples != null && p1.ai_samples != null) {
+      var ratio = p1.human_samples > 0 ? Math.round(p1.ai_samples / p1.human_samples) : null;
+      // Provenance sits with the figure: the per-class n, the imbalance, and the
+      // date the calibration was last computed. A separability number without a
+      // date and a sample count is the exact thing that lets one stale value
+      // circulate as the headline.
+      // Name the negative class for what it is. "n = 20 human" is simply false
+      // when all 20 are seeds, and that phrase is what a reader carries away.
+      var humanLabel = (neg.real != null)
+        ? num(neg.real) + window.t(" real human") +
+          (neg.synthetic ? " + " + num(neg.synthetic) + window.t(" seed") : "")
+        : num(p1.human_samples) + window.t(" human");
+      var note = window.t("n = ") + humanLabel + window.t(" vs ") + num(p1.ai_samples) + window.t(" AI") +
+        (ratio && ratio >= 10 ? " &middot; " + ratio + window.t(":1 imbalance") : "");
+      if (p1.calibrated_at) note += " &middot; " + window.t("calibrated ") + esc(String(p1.calibrated_at).slice(0, 10));
+      setText("hero-auc-n", lead ? lead + " &middot; " + note : note);
+    } else {
+      setText("hero-auc-n", lead || window.t("human vs AI separability"));
+    }
+  }
+
+  function renderPbq1Meta(p1) {
+    if (!p1 || !p1.available) { setText("pbq1-meta", "no calibration report yet"); return; }
+    var auc = p1.composite_auc != null ? Number(p1.composite_auc).toFixed(3) : window.NULL_GLYPH;
+    // Two distinct reasons to withhold the word "meaningful", and they call for
+    // different work: more sessions, or real ones.
+    var sample = p1.meaningful
+      ? '<span class="rm-ok">statistically meaningful</span>'
+      : (p1.negatives && p1.negatives.real === 0
+          ? '<span class="rm-warn">synthetic negative class</span>'
+          : '<span class="rm-warn">below sample floor</span>');
+    setText("pbq1-meta",
+      "AUC " + auc +
+      " &middot; n = " + num(p1.sample_count) +
+      " (" + num(p1.ai_samples) + " AI / " + num(p1.human_samples) + " human)" +
+      " &middot; " + sample);
+  }
+
+  function renderConfusion(p1) {
+    var host = document.getElementById("pbq1-confusion");
+    if (!host) return;
+    var op = p1 && p1.operating_point;
+    if (!op) { host.innerHTML = '<span class="loading-inline">No confusion matrix available.</span>'; return; }
+    var cells =
+      '<div class="cmatrix">' +
+        '<div class="cmatrix-corner"></div>' +
+        '<div class="cmatrix-htop">Flagged AI</div>' +
+        '<div class="cmatrix-htop">Cleared</div>' +
+        '<div class="cmatrix-hside">Actual AI</div>' +
+        cell("tp", op.tp, "Caught") +
+        cell("fn", op.fn, "Missed") +
+        '<div class="cmatrix-hside">Actual human</div>' +
+        cell("fp", op.fp, "False alarm") +
+        cell("tn", op.tn, "Cleared") +
+      '</div>';
+    var line =
+      '<div class="cm-line">' +
+        'precision <strong>' + pct(op.precision, 1) + '</strong> &middot; ' +
+        'recall <strong>' + pct(op.recall, 1) + '</strong> &middot; ' +
+        'specificity <strong>' + pct(op.specificity, 1) + '</strong>' +
+      '</div>';
+    var note = '<div class="cmatrix-note">Scoring at threshold &ge; ' + num(op.threshold) +
+      (op.stale ? ', computed before the current threshold was applied' : '') + '.</div>';
+    host.innerHTML = cells + line + note;
+
+    function cell(kind, n, label) {
+      return '<div class="cmatrix-cell cm-' + kind + '">' +
+        '<span class="cmatrix-n">' + num(n) + '</span>' +
+        '<span class="cmatrix-k">' + label + '</span></div>';
+    }
+  }
+
+  function renderFeatures(p1) {
+    var host = document.getElementById("pbq1-features");
+    if (!host) return;
+    var feats = (p1 && p1.top_features) || [];
+    if (!feats.length) { host.innerHTML = '<span class="loading-inline">No per-feature scores yet.</span>'; return; }
+    var rows = feats.map(function(f) {
+      var frac = Math.max(0, Math.min(1, (f.auc - 0.5) / 0.5));
+      var width = (frac * 100).toFixed(1);
+      var opacity = (0.45 + 0.55 * frac).toFixed(2);
+      return '<div class="fbar-row" title="' + esc(humanize(f.metric)) + ': AUC ' + f.auc + '">' +
+        '<span class="fbar-label">' + esc(humanize(f.metric)) + '</span>' +
+        '<span class="fbar-track"><span class="fbar-fill" style="width:' + width + '%;opacity:' + opacity + '"></span></span>' +
+        '<span class="fbar-val">' + Number(f.auc).toFixed(2) + '</span>' +
+        '</div>';
+    }).join("");
+    host.innerHTML = rows +
+      '<div class="fbar-row fbar-axis"><span></span>' +
+      '<span class="fbar-scale"><span>0.5 = chance</span><span>1.0 = perfect</span></span>' +
+      '<span></span></div>';
+  }
+
+  function renderOperating(p1) {
+    var host = document.getElementById("pbq1-operating");
+    if (!host) return;
+    var op = p1 && p1.operating_point, ob = p1 && p1.optimal_point;
+    // An emptied strip still paints its border-top and padding, closing the
+    // card with a bare hairline; hide the host outright when there is no data.
+    if (!op) { host.innerHTML = ""; host.hidden = true; return; }
+    function row(cls, name, pt) {
+      if (!pt) return "";
+      return '<tr>' +
+        '<th scope="row" class="op-name ' + cls + '">' + name + '</th>' +
+        '<td>&ge; ' + num(pt.threshold) + '</td>' +
+        '<td>' + pct(pt.recall, 1) + '</td>' +
+        '<td>' + pct(pt.precision, 1) + '</td>' +
+        '<td>' + num(pt.fp) + '</td>' +
+        '</tr>';
+    }
+    var note = "";
+    if (p1.status_detail && /pending/i.test(p1.status_detail)) {
+      note = '<p class="op-note">' + esc(p1.status_detail) + '</p>';
+    }
+    host.innerHTML =
+      '<div class="table-wrap"><table class="compact-table op-table">' +
+        '<thead><tr>' +
+          '<th>Operating point</th><th>Threshold</th><th>Recall</th><th>Precision</th><th>False alarms</th>' +
+        '</tr></thead><tbody>' +
+        row("op-live", "Applied", op) +
+        row("op-cand", "ROC-optimal", ob) +
+      '</tbody></table></div>' + note;
+    host.hidden = false;
+  }
+
+  function triageStat(label, valueHtml, ok, targetHtml) {
+    var cls = ok === null ? "" : (ok ? " ok" : " bad");
+    var verdict = ok === null ? "no data yet" : (ok ? "met" : "missed");
+    return '<div class="triage-stat">' +
+      '<span class="ts-value' + cls + '">' + valueHtml + '</span>' +
+      '<span class="ts-label">' + label + '</span>' +
+      '<span class="ts-target">' + targetHtml + ' &middot; ' + verdict + '</span>' +
+      '</div>';
+  }
+
+  // Informational tile: a measured metric with context but no pass/fail target.
+  function infoStat(label, valueHtml, noteHtml) {
+    return '<div class="triage-stat">' +
+      '<span class="ts-value">' + valueHtml + '</span>' +
+      '<span class="ts-label">' + label + '</span>' +
+      '<span class="ts-target">' + (noteHtml || "") + '</span>' +
+      '</div>';
+  }
+
+  function renderPbq2(d) {
+    var host = document.getElementById("pbq2-grid");
+    if (!host) return;
+    var k = d.pbq2 || {};
+    if (!k.available) {
+      setText("pbq2-meta", "not yet evaluated");
+      host.innerHTML = '<div class="research-empty">No labelled SOC decisions in the window yet. Triage KPIs appear once the agent has processed ground-truth alerts.</div>';
+      return;
+    }
+    var t = k.targets || {};
+    setText("pbq2-meta",
+      num(k.total_decisions) + " decisions &middot; " +
+      num(k.reviewed_count || 0) + " labelled &middot; " +
+      num(k.window_hours) + " h window");
+
+    var mttt50 = k.mttt_ms_p50 != null ? (k.mttt_ms_p50 / 1000) : null;
+    var mttt95 = k.mttt_ms_p95 != null ? (k.mttt_ms_p95 / 1000) : null;
+
+    var tiles = "";
+    tiles += triageStat("False-negative rate",
+      k.fn_rate != null ? pct(k.fn_rate, 1) : window.NULL_GLYPH,
+      k.fn_rate == null ? null : (k.fn_rate <= t.fn_max),
+      "target &le; " + pct(t.fn_max, 0));
+    tiles += triageStat("False-positive rate",
+      k.fp_rate != null ? pct(k.fp_rate, 1) : window.NULL_GLYPH,
+      k.fp_rate == null ? null : (k.fp_rate <= t.fp_max),
+      "target &le; " + pct(t.fp_max, 0));
+    tiles += triageStat("Mean time to triage",
+      mttt50 != null ? mttt50.toFixed(1) + "s" : window.NULL_GLYPH,
+      mttt50 == null ? null : (mttt50 <= t.mttt_max_s),
+      "p95 " + (mttt95 != null ? mttt95.toFixed(1) + "s" : window.NULL_GLYPH) + " &middot; target &le; " + t.mttt_max_s + "s");
+    tiles += triageStat("Cohen's &kappa;",
+      k.cohen_kappa != null ? Number(k.cohen_kappa).toFixed(2) : window.NULL_GLYPH,
+      k.cohen_kappa == null ? null : (k.cohen_kappa >= t.kappa_min),
+      "target &ge; " + Number(t.kappa_min).toFixed(2));
+
+    // Research-grade metrics (2026 SOC-agent literature): calibration,
+    // selective prediction and investigation depth. Prefer the offline
+    // report (full labelled corpus) over the live window when present.
+    var off = k.offline || {};
+    var cal = off.calibration || k.calibration || {};
+    var sel = off.selective_prediction || k.selective_prediction || {};
+    var dep = off.investigation_depth || {};
+    var mcc = off.matthews_corrcoef != null ? off.matthews_corrcoef : k.matthews_corrcoef;
+    var autonomy = off.autonomy_rate != null ? off.autonomy_rate : k.autonomous_rate;
+
+    if (autonomy != null) {
+      tiles += infoStat("Autonomy (coverage)", pct(autonomy, 1),
+        "auto-decided vs escalated to human");
+    }
+    if (cal && cal.n) {
+      tiles += infoStat("Confidence calibration", "Brier " + Number(cal.brier).toFixed(3),
+        "ECE " + Number(cal.ece).toFixed(3) + " &middot; n=" + num(cal.n));
+    }
+    if (sel && sel.n) {
+      var srLive = sel.selective_risk_at_live != null ? sel.selective_risk_at_live : sel.selective_risk_at_100;
+      tiles += infoStat("Selective triage risk",
+        srLive != null ? pct(srLive, 1) : window.NULL_GLYPH,
+        "AURC " + Number(sel.aurc).toFixed(3) + " at live coverage");
+    }
+    if (dep && dep.n) {
+      tiles += infoStat("Investigation depth", pct(dep.mean_depth, 0),
+        "SOP + CTI + evidence grounding");
+    }
+    if (mcc != null) {
+      tiles += infoStat("Matthews &phi;", Number(mcc).toFixed(2),
+        "agreement, robust to skew");
+    }
+    host.innerHTML = tiles;
+  }
+
+  function renderMethod(d) {
+    var host = document.getElementById("research-method");
+    if (!host) return;
+    var p1 = d.pbq1 || {}, sc = d.scale || {};
+    var items = [];
+    items.push("<p><strong>Sample.</strong> Behavioural AUC and confusion matrices come from " +
+      num(p1.sample_count) + " calibrated sessions (" + num(p1.ai_samples) + " autonomous-AI, " +
+      num(p1.human_samples) + " human), each labelled at capture time.</p>");
+    items.push("<p><strong>Score.</strong> A composite behavioural score combines timing regularity, tool-sequence entropy, burstiness and payload signals. The applied decision threshold is &ge; " +
+      num(sc.applied_threshold) + " on a 0 to 100 scale.</p>");
+    if (p1.status_detail) {
+      items.push("<p><strong>Calibration.</strong> " + esc(p1.status_detail) +
+        (p1.calibrated_at ? " (last run " + esc(String(p1.calibrated_at).slice(0, 10)) + ")." : ".") +
+        " The optimal threshold is a candidate held for review, not yet live.</p>");
+    }
+    items.push("<p><strong>Corpus profile.</strong> Averages across scored sessions: timing CoV " +
+      fmt(sc.avg_cov) + ", actions/min " + fmt(sc.avg_apm) + ", payload entropy " + fmt(sc.avg_entropy) +
+      " bits, mean score " + fmt(sc.avg_ai_score) + ".</p>");
+    items.push("<p>Every figure is read from the calibration report, the applied-threshold file and the SOC ground-truth labels. An empty section means that run has not produced data yet.</p>");
+    host.innerHTML = items.join("");
+
+    function fmt(x) { return (x == null || isNaN(x)) ? window.NULL_GLYPH : Number(x).toFixed(2); }
+  }
+
+  function render(d) {
+    renderLead(d);
+    renderPbq1Meta(d.pbq1);
+    renderConfusion(d.pbq1);
+    renderFeatures(d.pbq1);
+    renderOperating(d.pbq1);
+    renderPbq2(d);
+    renderMethod(d);
+    var when = d.generated_at ? new Date(d.generated_at).toLocaleTimeString() : "now";
+    setText("research-updated", "Updated " + when);
+  }
+
+  // Model-drift rail. ml_prob distribution over the last 7 days against a 30-day
+  // baseline; the endpoint flags a mean shift over 0.15. Fetched independently
+  // so a drift failure never blanks the headline research figures.
+  function renderDrift(d) {
+    var host = document.getElementById("ml-drift-grid");
+    if (!host) return;
+    var meta = document.getElementById("ml-drift-meta");
+    var recent = (d && d.recent_7d) || {}, base = (d && d.baseline_30d) || {}, drift = d && d.drift;
+    if (!recent.n) {
+      host.innerHTML = '<span class="loading-inline">No detector scores in the last 7 days yet.</span>';
+      if (meta) meta.textContent = "";
+      return;
+    }
+    var tiles = "";
+    tiles += infoStat("Recent mean &middot; 7d", Number(recent.mean).toFixed(3),
+      "n=" + num(recent.n) + " &middot; median " + Number(recent.median).toFixed(3));
+    tiles += infoStat("Baseline mean &middot; 30d", base.n ? Number(base.mean).toFixed(3) : window.NULL_GLYPH,
+      base.n ? "n=" + num(base.n) : "not enough history yet");
+    if (drift) {
+      var sign = drift.mean_delta > 0 ? "+" : "";
+      tiles += infoStat("Mean shift", sign + Number(drift.mean_delta).toFixed(3),
+        drift.alert ? "drift alert, over 0.15" : "within tolerance");
+    } else {
+      tiles += infoStat("Mean shift", window.NULL_GLYPH, "needs &ge; 20 scores per window");
+    }
+    host.innerHTML = tiles;
+    if (meta) meta.textContent = drift && drift.alert ? "drift detected" : "stable";
+  }
+
+  function loadDrift() {
+    var host = document.getElementById("ml-drift-grid");
+    fetch("/api/ml/health", { headers: { "Accept": "application/json" } })
+      .then(function(r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function(d) { renderDrift(d); })
+      .catch(function(e) {
+        if (host) host.innerHTML = '<span class="loading-inline">Could not load drift (' + esc(e.message) + ').</span>';
+      });
+  }
+
+  function load() {
+    var btn = document.getElementById("research-refresh-icon");
+    if (btn) btn.classList.add("fa-spin");
+    loadDrift();
+    fetch("/api/research", { headers: { "Accept": "application/json" } })
+      .then(function(r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function(d) { render(d); })
+      .catch(function(e) {
+        setText("research-updated", "Load failed");
+        var host = document.getElementById("pbq1-features");
+        if (host) host.innerHTML = '<span class="loading-inline">Could not load research data (' + esc(e.message) + ').</span>';
+      })
+      .finally(function() { if (btn) btn.classList.remove("fa-spin"); });
+  }
+
+  var refresh = document.getElementById("research-refresh");
+  if (refresh) refresh.addEventListener("click", load);
+  load();
+})();
+</script>
+{% endblock %}

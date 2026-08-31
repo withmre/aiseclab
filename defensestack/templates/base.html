@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="{{ locale }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+  <meta name="referrer" content="no-referrer">
+  <meta name="csrf-token" content="{{ request.session.get('csrf_token', '') }}">
+  <meta name="description" content="{{ t('DefenseStack SIEM: AI-agent detection, autonomous SOC triage and threat intelligence for the AISecLab research lab.') }}">
+  <title>{% block title %}{{ t('Admin') }}{% endblock %}</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <!-- Interface strings built in JavaScript go through window.t, the mirror of
+       the Jinja t() helper. The interface is English-only, so both are the
+       identity function; the seam stays so a catalogue could be reintroduced in
+       one place. Declared in <head> because every content-block script is
+       parsed BEFORE the scripts at the end of <body>. -->
+  <script>
+    window.t = function (key) { return key; };
+    // In <head> for the same reason as window.t above: every content-block
+    // script is parsed before the scripts at the end of <body>, so the shared
+    // HTML escaper must exist before any page render function can call it.
+    window.escapeHtml = function (value) {
+      return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    };
+    // One glyph for "no value". It used to ship as four dialects (an uppercase
+    // and a lowercase not-applicable token, an em dash and its HTML entity),
+    // which read as four different states inside one table. Em dashes are
+    // banned across the project, so the glyph is an en dash, and .null-value
+    // mutes it so an absent value never outweighs a real one. dash() is the
+    // formatter: it returns the glyph for null, undefined and the empty
+    // string, and the value (optionally suffixed) otherwise.
+    window.NULL_GLYPH = '–';
+    window.dash = function (value, suffix) {
+      if (value === null || value === undefined || value === '') return window.NULL_GLYPH;
+      return suffix ? String(value) + suffix : String(value);
+    };
+  </script>
+  <!-- Shell state before the first paint: the theme tokens and the sidebar
+       rail. Both used to be restored by the script at the end of the body,
+       which meant every load painted the default theme at full sidebar width
+       and then jumped. -->
+  <script>(function(){try{var r=document.documentElement,t=localStorage.getItem('ds-theme')||'dark';if(t!=='modern')t='dark';r.classList.add('theme-'+t);if(localStorage.getItem('sidebar-collapsed')==='1')r.classList.add('nav-collapsed');}catch(e){document.documentElement.classList.add('theme-dark');}})();</script>
+  <!-- Fonts and icons are self-hosted: no third-party round trip before the
+       first glyph, so the page never paints in a fallback face. Libre Franklin
+       carries text and titles, IBM Plex Mono carries telemetry values. -->
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/vendor/fonts/libre-franklin-var-latin.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/vendor/fonts/ibm-plex-mono-400-latin.woff2">
+  <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css?v=20260830c">
+  <link rel="stylesheet" href="/static/style.css?v=20260830c">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+
+  <a href="#main-content" class="skip-link">{{ t('Skip to content') }}</a>
+
+  <button class="sidebar-hamburger" id="sidebar-hamburger" type="button" aria-label="{{ t('Open navigation') }}" aria-expanded="false" aria-controls="sidebar">
+    <i class="fas fa-bars"></i>
+  </button>
+  <div class="sidebar-overlay" id="sidebar-overlay" aria-hidden="true"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <button class="sidebar-toggle" id="sidebar-toggle" title="{{ t('Toggle sidebar') }}" aria-label="{{ t('Toggle sidebar') }}">
+      <i class="fas fa-chevron-left"></i>
+    </button>
+
+    <div class="sidebar-brand">
+      <div class="sidebar-brand-icon">
+        <i class="fas fa-shield-halved"></i>
+      </div>
+      <div class="sidebar-brand-label">
+        <span class="sidebar-brand-name">DefenseStack</span>
+        <span class="sidebar-brand-subtitle">AISecLab · SIEM</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-group-label">{{ t('Operations') }}</div>
+      <a href="/" class="{% if request.url.path == '/' %}active{% endif %}">
+        <i class="fas fa-chart-line"></i>
+        <span>{{ t('Dashboard') }}</span>
+      </a>
+      <a href="/sessions" class="{% if '/sessions' in request.url.path %}active{% endif %}">
+        <i class="fas fa-list-ul"></i>
+        <span>{{ t('Sessions') }}</span>
+      </a>
+      <a href="/human-sessions" class="{% if '/human-sessions' in request.url.path %}active{% endif %}">
+        <i class="fas fa-user-check"></i>
+        <span>{{ t('Human Tracking') }}</span>
+      </a>
+      <a href="/soc" class="{% if '/soc' in request.url.path %}active{% endif %}">
+        <i class="fas fa-user-shield"></i>
+        <span>{{ t('SOC') }}</span>
+      </a>
+
+      <div class="nav-group-label">{{ t('Intelligence') }}</div>
+      <a href="/cti" class="{% if '/cti' in request.url.path %}active{% endif %}">
+        <i class="fas fa-spider"></i>
+        <span>{{ t('CTI') }}</span>
+      </a>
+      <a href="/monitoring" class="{% if request.url.path == '/monitoring' %}active{% endif %}">
+        <i class="fas fa-desktop"></i>
+        <span>{{ t('Monitoring') }}</span>
+      </a>
+      <a href="/detection" class="{% if '/detection' in request.url.path %}active{% endif %}">
+        <i class="fas fa-robot"></i>
+        <span>{{ t('Detection') }}</span>
+      </a>
+      <a href="/rd" class="{% if '/rd' in request.url.path %}active{% endif %}">
+        <i class="fas fa-flask"></i>
+        <span>{{ t('R&D Lab') }}</span>
+      </a>
+      <a href="/attacker" class="{% if request.url.path == '/attacker' %}active{% endif %}">
+        <i class="fas fa-crosshairs"></i>
+        <span>{{ t('AI Attacker') }}</span>
+      </a>
+      <a href="/research" class="{% if request.url.path == '/research' %}active{% endif %}">
+        <i class="fas fa-microscope"></i>
+        <span>{{ t('Research') }}</span>
+      </a>
+      <a href="/identities" class="{% if request.url.path == '/identities' %}active{% endif %}">
+        <i class="fas fa-fingerprint"></i>
+        <span>{{ t('Identities') }}</span>
+      </a>
+
+      <div class="nav-group-label">{{ t('System') }}</div>
+      <a href="/settings" class="{% if request.url.path == '/settings' %}active{% endif %}">
+        <i class="fas fa-gear"></i>
+        <span>{{ t('Settings') }}</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <span class="status-dot"></span>
+      <span class="uptime-text" title="{{ t('Running build') }}">{{ build_commit or t('Online') }}</span>
+    </div>
+  </aside>
+
+  <main class="main-wrapper">
+    <header>
+      <div class="header-right">
+        <div class="theme-switcher" id="theme-switcher" title="{{ t('Choose your theme') }}" role="group" aria-label="{{ t('Color theme') }}">
+          <button data-theme="modern" type="button" aria-pressed="false" title="{{ t('Modern') }}"><i class="fas fa-sun" aria-hidden="true"></i><span>{{ t('Modern') }}</span></button>
+          <button data-theme="dark" type="button" aria-pressed="false" title="{{ t('Dark') }}"><i class="fas fa-moon" aria-hidden="true"></i><span>{{ t('Dark') }}</span></button>
+        </div>
+        <div class="header-status">
+          <span id="live-clock">--:--:-- UTC</span>
+        </div>
+        <div class="header-sep"></div>
+        <div class="header-profile">
+          <div class="header-profile-info">
+            <div class="header-profile-name mono">aiseclab</div>
+            <div class="header-profile-role">SOC · L2</div>
+          </div>
+          <a href="/logout" class="btn btn-sm btn-logout">
+            <i class="fas fa-right-from-bracket"></i> {{ t('Exit') }}
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <div class="content-area" id="main-content" tabindex="-1">
+      {% block breadcrumbs %}{% endblock %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <!-- Toast container -->
+  <div class="toast-container" id="toast-container"></div>
+
+<script>
+(function() {
+  window.AISec = Object.freeze({
+    csrfToken: document.querySelector('meta[name="csrf-token"]')?.content || ''
+  });
+
+  /* Keep state-changing requests usable while enforcing the server CSRF guard. */
+  var nativeFetch = window.fetch.bind(window);
+  window.fetch = function(input, init) {
+    var requestUrl = input instanceof Request ? input.url : input;
+    var method = String((init && init.method) || (input instanceof Request && input.method) || 'GET').toUpperCase();
+    var url = new URL(requestUrl, window.location.href);
+    if (url.origin !== window.location.origin || !['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) || !window.AISec.csrfToken) {
+      return nativeFetch(input, init);
+    }
+    var inheritedHeaders = (init && init.headers) || (input instanceof Request ? input.headers : undefined);
+    var headers = new Headers(inheritedHeaders);
+    headers.set('X-CSRF-Token', window.AISec.csrfToken);
+    return nativeFetch(input, Object.assign({}, init || {}, {headers: headers}));
+  };
+
+  function safeGet(key, fallback) {
+    try { return localStorage.getItem(key) || fallback; } catch (e) { return fallback; }
+  }
+  function safeSet(key, value) {
+    try { localStorage.setItem(key, value); } catch (e) {}
+  }
+
+  /* ── Live clock ───────────────────────────────────────────────────── */
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function tick() {
+    const d = new Date();
+    const s = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds()) + ' UTC';
+    const el = document.getElementById('live-clock');
+    if (el) el.textContent = s;
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  /* ── Sidebar toggle ───────────────────────────────────────────────
+     The .nav-collapsed class lives on <html> and is restored by the head
+     script, so there is nothing to apply here: only the click handler. */
+  const sidebar = document.getElementById('sidebar');
+  const toggleBtn = document.getElementById('sidebar-toggle');
+  if (sidebar && toggleBtn) {
+    toggleBtn.addEventListener('click', function() {
+      var collapsed = document.documentElement.classList.toggle('nav-collapsed');
+      toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      safeSet('sidebar-collapsed', collapsed ? '1' : '0');
+    });
+    toggleBtn.setAttribute('aria-expanded', document.documentElement.classList.contains('nav-collapsed') ? 'false' : 'true');
+  }
+
+  /* ── Mobile drawer (hamburger) ──────────────────────────────────── */
+  const hamburger = document.getElementById('sidebar-hamburger');
+  const overlay = document.getElementById('sidebar-overlay');
+  function closeDrawer() {
+    document.body.classList.remove('sidebar-open');
+    if (hamburger) hamburger.setAttribute('aria-expanded', 'false');
+  }
+  if (hamburger && overlay && sidebar) {
+    hamburger.addEventListener('click', function() {
+      var open = document.body.classList.toggle('sidebar-open');
+      hamburger.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open && sidebar) sidebar.focus && sidebar.focus();
+    });
+    overlay.addEventListener('click', closeDrawer);
+    sidebar.addEventListener('click', function(e) {
+      if (e.target.closest('a')) closeDrawer();
+    });
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && document.body.classList.contains('sidebar-open')) closeDrawer();
+    });
+  }
+
+  /* ── Toast system ─────────────────────────────────────────────────── */
+  window.showToast = function(message, type) {
+    type = type || 'info';
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+    const toast = document.createElement('div');
+    toast.className = 'toast ' + type;
+    let icon = 'fa-info-circle';
+    if (type === 'success') icon = 'fa-check-circle';
+    if (type === 'error') icon = 'fa-exclamation-circle';
+    if (type === 'warning') icon = 'fa-exclamation-triangle';
+    const iconEl = document.createElement('i');
+    iconEl.className = 'fas ' + icon + ' toast-icon icon-' + (type === 'error' ? 'danger' : type);
+    const msgEl = document.createElement('span');
+    msgEl.className = 'toast-message';
+    msgEl.textContent = message;
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'toast-close';
+    closeBtn.setAttribute('aria-label', 'Close');
+    closeBtn.innerHTML = '<i class="fas fa-times"></i>';
+    toast.appendChild(iconEl);
+    toast.appendChild(msgEl);
+    toast.appendChild(closeBtn);
+    container.appendChild(toast);
+    closeBtn.addEventListener('click', function() {
+      toast.style.animation = 'slide-out var(--dur-2) var(--ease) both';
+      setTimeout(function() { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 200);
+    });
+    setTimeout(function() {
+      if (toast.parentNode) {
+        toast.style.animation = 'slide-out var(--dur-2) var(--ease) both';
+        setTimeout(function() { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 200);
+      }
+    }, 5000);
+  };
+
+  /* ── Dismissible alerts ───────────────────────────────────────────── */
+  document.querySelectorAll('.alert-dismissible').forEach(function(alert) {
+    const btn = alert.querySelector('.alert-dismiss-btn');
+    if (btn) {
+      btn.addEventListener('click', function() {
+        alert.style.transition = 'opacity 0.2s, transform 0.2s';
+        alert.style.opacity = '0';
+        alert.style.transform = 'translateY(-6px)';
+        setTimeout(function() { if (alert.parentNode) alert.parentNode.removeChild(alert); }, 200);
+      });
+    }
+  });
+
+  /* ── Theme Switcher ─────────────────────────────────────────────── */
+  (function() {
+    var saved = safeGet('ds-theme', 'dark');
+    if (saved !== 'modern') saved = 'dark';
+    var switcher = document.getElementById('theme-switcher');
+    if (switcher) {
+      switcher.querySelectorAll('button').forEach(function(btn) {
+        var isActive = btn.dataset.theme === saved;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        btn.addEventListener('click', function() {
+          var t = this.dataset.theme;
+          /* Cross-fade the swap. Only <body> and the sidebar carry a colour
+             transition of their own, so without this the shell eases while
+             every card fill, border and text colour snaps around it. The rule
+             is !important and matches every element, so it is scoped to the
+             swap and removed once it has run rather than left on. */
+          var root = document.documentElement;
+          root.classList.add('theme-anim');
+          window.setTimeout(function() { root.classList.remove('theme-anim'); }, 320);
+          /* The theme class sits on <html> so the head script can restore it
+             before the first paint. Keep both in sync for older sessions. */
+          document.documentElement.classList.remove('theme-dark', 'theme-modern');
+          document.documentElement.classList.add('theme-' + t);
+          document.body.classList.remove('theme-cyber', 'theme-dark', 'theme-modern');
+          safeSet('ds-theme', t);
+          window.dispatchEvent(new CustomEvent('ds:theme-change', { detail: { theme: t } }));
+          switcher.querySelectorAll('button').forEach(function(b) {
+            var active = b.dataset.theme === t;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+        });
+      });
+    }
+  })();
+
+  /* ── Refresh pills: intercept reload, turn into fetch if data-api attr */
+  document.querySelectorAll('.refresh-pill').forEach(function(pill) {
+    pill.setAttribute('role', 'button');
+    pill.setAttribute('tabindex', '0');
+    pill.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pill.click(); } });
+  });
+})();
+</script>
+{% block scripts %}{% endblock %}
+<script src="/static/fp.js" defer></script>
+</body>
+</html>

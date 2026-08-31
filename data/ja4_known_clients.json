@@ -1,0 +1,23 @@
+{
+  "_comment": "Curated mapping of JA4 fingerprints (or their part-a prefix) to client identity. Sources: FoxIO public DB + observed fingerprints. kind ∈ {browser, library, ai_agent, scanner, unknown}.",
+  "_format": "Either an exact JA4 string or a 'starts_with' prefix on the part-a portion. Exact matches win over prefix matches.",
+  "exact": {
+    "t13d1517h2_8daaf6152771_b0da82dd1658": {"name": "Chrome 120", "kind": "browser"},
+    "t13d1516h2_8daaf6152771_b0da82dd1658": {"name": "Chrome (legacy)", "kind": "browser"},
+    "t13d1714h2_5b57614c22b0_3d5424432f57": {"name": "Firefox", "kind": "browser"},
+    "t13d2014h2_a09f3c656075_14788d8d241b": {"name": "Safari", "kind": "browser"},
+    "t13d1715h2_5b57614c22b0_3d5424432f57": {"name": "curl HTTPS", "kind": "library"},
+    "t13d3112h2_e8f1e7e78f70_1f31abf45ce5": {"name": "python-requests / urllib3", "kind": "library"},
+    "t13i310900_e8f1e7e78f70_b6970ddf45ed": {"name": "python-requests no-ALPN", "kind": "library"},
+    "t13d1517h2_acb858a92679_2bf2ef3ed1f8": {"name": "Go net/http", "kind": "library"},
+    "t13d3010h2_55b375c5d22e_cd85d2d88918": {"name": "Java HttpClient", "kind": "library"},
+    "t13d340900_5e2f9bb6cb6c_a3a76e9e4e7a": {"name": "node-fetch / undici", "kind": "library"}
+  },
+  "starts_with": [
+    {"prefix": "t13d171", "name": "Firefox-family", "kind": "browser"},
+    {"prefix": "t13d151", "name": "Chrome-family", "kind": "browser"},
+    {"prefix": "t13d201", "name": "Safari-family", "kind": "browser"},
+    {"prefix": "t12d", "name": "TLS 1.2 client (legacy)", "kind": "library"},
+    {"prefix": "t13i", "name": "TLS 1.3 no-SNI scanner", "kind": "scanner"}
+  ]
+}

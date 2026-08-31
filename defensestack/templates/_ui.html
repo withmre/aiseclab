@@ -1,0 +1,93 @@
+{#
+  Shared UI primitives for the SIEM templates. Import WITH CONTEXT so t() and
+  locale (injected by the FastAPI context processor) resolve inside the macros:
+
+      {% import "_ui.html" as ui with context %}
+
+  Without `with context` Jinja raises at RENDER time, not parse time, which the
+  env.parse test cannot see; test_every_authenticated_page_renders_200 catches it.
+
+  Every macro emits the exact markup the pages used before, so migrating a page
+  onto these is a no-visual-change refactor. The classes stay in the stylesheet;
+  only the duplicated markup collapses here.
+#}
+
+{# Breadcrumb trail. `trail` is a list of {href, label} steps before the current
+   page; `icon` is a FontAwesome class (e.g. "fa-list-ul") for the current leaf. #}
+{% macro crumb(icon, label='', trail=[]) -%}
+<div class="breadcrumbs">
+  {% for step in trail %}<a href="{{ step.href }}">{{ t(step.label) }}</a>
+  <span class="sep">/</span>
+  {% endfor %}<span class="current"><i class="fas {{ icon }}"></i> {% if caller %}{{ caller() }}{% else %}{{ t(label) }}{% endif %}</span>
+</div>
+{%- endmacro %}
+
+{# Page header: h1 + optional subtitle, with the caller's markup dropped into the
+   .header-actions slot. `sub` is already-localized text (pass a t()-wrapped or a
+   pre-built string). Use as:
+     {% call ui.page_head('All Sessions', sub) %}<a class="btn">…</a>{% endcall %} #}
+{# `icon` is accepted for backward compatibility and deliberately not rendered:
+   page titles are text; the wayfinding icon lives in the breadcrumb leaf. #}
+{% macro page_head(title, sub=None, icon=None) -%}
+<div class="page-header">
+  <div class="page-title">
+    <h1>{{ t(title) }}</h1>
+    {% if sub %}<p>{{ sub }}</p>{% endif %}
+  </div>
+  {% if caller %}<div class="header-actions">{{ caller() }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{# Refresh control pill plus the "last updated" stamp the polling pages share. #}
+{% macro refresh(id, label='Refresh', updated_id=None) -%}
+<button id="{{ id }}" class="refresh-pill" type="button">
+  <i class="fas fa-rotate"></i> {{ t(label) }}
+</button>
+{% if updated_id %}<span id="{{ updated_id }}" class="last-updated"></span>{% endif %}
+{%- endmacro %}
+
+{# A single KPI tile: label, value, optional trend line. This is the span-based
+   .stat-card shared by every .metric-tiles / .stats-grid rail. The container
+   (.metric-tiles / .stats-grid, with its own aria-label/id) stays in the page;
+   only the repeated card body collapses here. `value` is raw (a number or the
+   en-dash placeholder a poll overwrites), `note`/`label` are localized. `id`
+   tags the value for JS to populate, `tone` is a semantic text colour
+   (danger/success/warning), `note_icon` a FontAwesome class on the trend, and
+   `compact` tightens the trend spacing. For a value that is itself markup:
+     {% call ui.tile('Label', note='…') %}<span>…</span>{% endcall %} #}
+{# `note_icon` is accepted for backward compatibility and deliberately not
+   rendered: the trend line is text, decorative glyphs were noise. #}
+{% macro tile(label, value='', note='', id='', tone='', note_icon='', compact=false) -%}
+<div class="stat-card">
+  <span class="stat-label">{{ t(label) }}</span>
+  <span class="stat-value{% if tone %} text-{{ tone }}{% endif %}"{% if id %} id="{{ id }}"{% endif %}>{% if caller %}{{ caller() }}{% else %}{{ value }}{% endif %}</span>{% if note %}
+  <span class="stat-trend{% if compact %} compact{% endif %}">{{ t(note) }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{# Horizontally scrollable table wrapper. Wrap a `<table class="compact-table">`
+   (or .data-table): {% call ui.table_scroll() %}<table>…</table>{% endcall %}
+   Pins overflow-y so a wide table cannot start a vertical scroll of its own. #}
+{% macro table_scroll(extra='') -%}
+<div class="table-wrap{% if extra %} {{ extra }}{% endif %}">
+{{ caller() }}
+</div>
+{%- endmacro %}
+
+{# Empty state inside a card: icon, heading, one line of guidance. #}
+{% macro empty(icon, title, note='') -%}
+<div class="data-card empty-state">
+  <i class="fas {{ icon }}"></i>
+  <h3>{{ t(title) }}</h3>
+  {% if note %}<p>{{ t(note) }}</p>{% endif %}
+</div>
+{%- endmacro %}
+
+{# Failure state: a load failed rather than there being nothing to show. Distinct
+   from `empty` so a dead endpoint reads as an error, not as "no data". #}
+{% macro failed(note='Could not load this section.') -%}
+<div class="data-card empty-state is-failed">
+  <i class="fas fa-triangle-exclamation"></i>
+  <p>{{ t(note) }}</p>
+</div>
+{%- endmacro %}

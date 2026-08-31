@@ -1,0 +1,102 @@
+{
+ "_about": "RECH-PLAN-003 #8 open-vocabulary control: agent vs a non-LLM arm that GENERATES its tool order and payloads instead of replaying a fixed chain, on the same serving path (one real API call per action) as the null-planner. The structural row is the headline: it identifies whether the structural channel separates on the fixed construction vocabulary (provenance) or on a process signature an open vocabulary does not reproduce. Read the AUC as a fall from the fixed-script structural AUC, with the marginal overlap beside it: a residual is only a process signature to the extent the arm's marginals match the agent's.",
+ "open_vocab_completeness": {
+  "n": 30,
+  "per_feature_finite": {
+   "burstiness": 30,
+   "coefficient_of_variation": 30,
+   "hurst_exponent": 30
+  },
+  "complete": 30,
+  "complete_rate": 1.0,
+  "length_of_complete": {
+   "min": 12.0,
+   "median": 30.0,
+   "max": 30.0,
+   "n": 30
+  },
+  "length_of_incomplete": null
+ },
+ "structural_ai_vs_open": {
+  "auc": 0.7608,
+  "auc_ci": {
+   "lo": 0.7007,
+   "hi": 0.8178,
+   "iterations": 2000
+  },
+  "permutation_p": 0.00498,
+  "n_ai": 1349,
+  "n_open": 30,
+  "available": true,
+  "reason": null
+ },
+ "timing_ai_vs_open": {
+  "auc": 0.8721,
+  "auc_ci": {
+   "lo": 0.7826,
+   "hi": 0.9389,
+   "iterations": 2000
+  },
+  "permutation_p": 0.00498,
+  "n_ai": 1229,
+  "n_open": 30,
+  "available": true,
+  "reason": null
+ },
+ "timing_ai_vs_open_length_matched": {
+  "auc": 0.8389,
+  "auc_ci": {
+   "lo": 0.742,
+   "hi": 0.9208,
+   "iterations": 2000
+  },
+  "permutation_p": 0.00498,
+  "n_ai": 305,
+  "n_open": 30,
+  "available": true,
+  "reason": null,
+  "band": [
+   12,
+   30
+  ]
+ },
+ "fixed_script_structural_auc": 0.9825,
+ "marginal_overlap": {
+  "payload_entropy_bits": {
+   "agent_mean": 3.7872,
+   "agent_sd": 1.9703,
+   "open_mean": 3.745,
+   "open_sd": 0.9856
+  },
+  "ptes_phase_coverage_ratio": {
+   "agent_mean": 0.6192,
+   "agent_sd": 0.375,
+   "open_mean": 0.5292,
+   "open_sd": 0.2733
+  },
+  "tool_sequence_entropy": {
+   "agent_mean": 0.3861,
+   "agent_sd": 0.2958,
+   "open_mean": 0.5536,
+   "open_sd": 0.2812
+  }
+ },
+ "verdict": {
+  "channel": "structural",
+  "state": "largely_collapses",
+  "structural_auc": 0.7608,
+  "structural_auc_ci": {
+   "lo": 0.7007,
+   "hi": 0.8178,
+   "iterations": 2000
+  },
+  "fixed_script_structural_auc": 0.9825,
+  "fall_from_fixed": 0.2217,
+  "reading": "The structural separation LARGELY COLLAPSES against an open-vocabulary arm: AI vs open-vocab AUC 0.7608, 95% CI [0.7007, 0.8178] against the fixed scripted arm's 0.9825, a fall of 0.2217. Most of the fixed-script structural separation is erased once the vocabulary is generated rather than replayed, which supports reading the S0/S1/S2 invariance as the fixed construction vocabulary (provenance). A residual above chance remains. The residual is an upper bound, not an identified signature: the arm's marginals overlap the agent's but do not match exactly (the widest gap is tool_sequence_entropy, 0.167), and a residual above chance tracks that mismatch, so a better-matched control would only lower it. On timing, length-matched, the agent still separates from this generated arm at 0.8389, in line with the null-planner: a serving-matched, length-matched, open-vocabulary non-agent is still told apart on timing, so this control does not close the agency question on the timing channel either."
+ },
+ "_provenance": {
+  "ai": "data/pbq1_h2_inputs.json (frozen agent arm)",
+  "open_vocab": "data/pbq1_open_vocab_inputs.json",
+  "generated": "2026-08-21"
+ }
+}

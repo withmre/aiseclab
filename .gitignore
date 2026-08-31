@@ -1,0 +1,75 @@
+# Environment secrets
+.env
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+ENV/
+env/
+
+# Logs & sessions (generated at runtime)
+logs/*.jsonl
+logs/sessions/
+logs/*.log
+logs/*.gz
+logs/*.ndjson
+logs/**/*.ndjson
+logs/knowledge/
+
+# Data artifacts (generated at runtime)
+data/*.pcap
+data/*.json
+data/*.csv
+data/*.db
+# SQLite WAL sidecars. `data/*.db` does not cover them, so a `git add .` during
+# a live run stages the write-ahead log of the production database.
+data/*.db-wal
+data/*.db-shm
+data/rag/
+data/chroma_db/
+data/incidents/
+data/recon_wordlists/
+data/calibration_summary.txt
+!data/.gitkeep
+
+# Book build output. scripts/build_paper.py writes here; the PDF is a build
+# product of the tracked .tex sources, not a source itself.
+paper/build/
+# pdflatex/biber byproducts written next to main.tex during a build
+paper/*.bbl
+paper/*.blg
+paper/*.bcf
+paper/*.run.xml
+paper/main.aux
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Docker
+*.pid
+
+# Vault artifacts (Obsidian config, Chroma cache, local backups)
+docs/rd_ia/.obsidian/
+docs/rd_ia/.chroma_db/
+backups/
+
+# Throwaway database used by the test suite (see tests/conftest.py)
+.pytest-data/
+
+# Scripted arm session logs (H2), regenerated on the VPS
+data/scripted_arm/
+*.stackdump
+
+# Release gate: the exact withheld values never enter the tree.
+release/withheld.local.txt
