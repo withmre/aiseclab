@@ -23,7 +23,7 @@ jobs:
       HONEYPOT_SESSION_SECRET: aisec-ci-honeypot-test-secret
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # build_info reads the git metadata of the checkout; a shallow clone
           # with no history still resolves HEAD, which is all it needs.
