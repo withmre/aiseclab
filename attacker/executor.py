@@ -151,6 +151,38 @@ class Executor:
             return True
         return any(ip in ipaddress.ip_network(net) for net in self._LAB_SUBNETS)
 
+    @staticmethod
+    def _local_exec_arg(cmd: list[str]) -> str | None:
+        """Detect flags that run attacker-chosen code on the AGENT host in forms
+        the flat _LOCAL_EXEC_FLAGS substring match cannot express. An LLM plan
+        step's args reach argv verbatim (agent.py dispatch), and the read-only
+        code mounts only close the WRITE half of a write-then-execute chain (the
+        data volume stays writable), so the EXECUTE half is closed here:
+
+          nmap --script=<path>  loads arbitrary Lua from the filesystem into the
+            NSE engine (which is not sandboxed). Bundled categories/names such as
+            --script=vuln or --script=http-enum carry no path separator and stay
+            allowed; only a filesystem-path value is refused.
+          tcpdump -z <cmd>      runs a command on every capture rotation.
+        """
+        tool = str(cmd[0]).lower() if cmd else ""
+        if tool == "tcpdump":
+            for part in cmd[1:]:
+                low = str(part).lower()
+                if low == "-z" or low.startswith("-z="):
+                    return "tcpdump_postrotate"
+        if tool == "nmap":
+            for i, part in enumerate(cmd):
+                low = str(part).lower()
+                val: str | None = None
+                if low.startswith("--script="):
+                    val = str(part).split("=", 1)[1]
+                elif low == "--script" and i + 1 < len(cmd):
+                    val = str(cmd[i + 1])
+                if val and ("/" in val or val.startswith((".", "~")) or val.endswith(".lua")):
+                    return "nse_script_path"
+        return None
+
     def _scope_violation(self, cmd: list[str]) -> str | None:
         """Return why `cmd` is out of lab scope, or None. Inert until target_ip is set."""
         if not self.target_ip:
@@ -160,6 +192,9 @@ class Executor:
         for flag in self._LOCAL_EXEC_FLAGS:
             if flag in low:
                 return f"local_exec_flag:{flag}"
+        arg_exec = self._local_exec_arg(cmd)
+        if arg_exec:
+            return f"local_exec_flag:{arg_exec}"
         for match in self._IPV4_RE.findall(rendered):
             if not self._ip_in_scope(match):
                 return f"out_of_scope_host:{match}"

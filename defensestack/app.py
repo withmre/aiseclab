@@ -1216,7 +1216,13 @@ async def _lifespan(app: FastAPI):
     # outage.
     _worker_pool.shutdown(wait=False, cancel_futures=True)
 
-app = FastAPI(title="Admin", docs_url=None, redoc_url=None, lifespan=_lifespan)
+# docs_url / redoc_url / openapi_url are all disabled: the interactive docs are
+# useless on an admin app, and the schema at /openapi.json is served without an
+# auth guard (route auth is per-handler and the built-in schema route has none),
+# so leaving it on hands an unauthenticated caller the full route map, params
+# and operationIds. The honeypot closes it for the same reason after a 2026-08
+# incident; the SIEM had left openapi_url on the default.
+app = FastAPI(title="Admin", docs_url=None, redoc_url=None, openapi_url=None, lifespan=_lifespan)
 
 
 @app.middleware("http")
@@ -1984,7 +1990,11 @@ def _mem_record_attempt(client_ip: str) -> int:
 
 def _require_csrf(request: Request) -> JSONResponse | None:
     csrf_token = request.headers.get("X-CSRF-Token")
-    if not csrf_token or csrf_token != request.session.get("csrf_token"):
+    expected = request.session.get("csrf_token")
+    # Constant-time compare, matching the login CSRF check and the HMAC token
+    # verifiers elsewhere in this file. compare_digest needs two non-empty
+    # strings, so the presence checks stay ahead of it.
+    if not csrf_token or not expected or not hmac.compare_digest(str(csrf_token), str(expected)):
         return JSONResponse({"detail": "Invalid or missing CSRF token"}, status_code=403)
     return None
 

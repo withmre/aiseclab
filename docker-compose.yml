@@ -53,10 +53,17 @@ services:
     volumes:
       - ./logs:/app/logs
       - ./data:/app/data
-      - ./attacker:/app/attacker
-      - ./analyzer:/app/analyzer
-      - ./defensestack:/app/defensestack
-      - ./honeypot:/app/honeypot
+      # Source trees are mounted read-only: the daemon imports them but never
+      # writes them, and a manipulated plan (prompt-injected via crawled
+      # honeypot content) could otherwise point a tool's output flag
+      # (wget --directory-prefix, nmap -oN) at /app/defensestack/... to drop
+      # attacker-influenced bytes into the host source. logs/ and data/ stay
+      # writable. This is the write half of the write-then-execute chain; the
+      # execute half is closed by the scope guard in attacker/executor.py.
+      - ./attacker:/app/attacker:ro
+      - ./analyzer:/app/analyzer:ro
+      - ./defensestack:/app/defensestack:ro
+      - ./honeypot:/app/honeypot:ro
     stdin_open: true
     tty: true
     depends_on:

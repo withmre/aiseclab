@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import os
 import re
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -216,36 +217,54 @@ def _validate(key: str, value: Any) -> tuple[str | None, str | None]:
     return None, "unhandled field kind"
 
 
+# Serializes the read -> merge -> replace below. write_settings runs under
+# asyncio.to_thread, so two concurrent Settings POSTs land on two pool threads;
+# without this each reads the same .env, merges its own patch onto the original,
+# and the last replace() silently drops the other patch. A process-level Lock is
+# enough (the SIEM runs a single uvicorn worker) and stays portable, unlike an
+# fcntl lock on a POSIX-only path.
+_ENV_WRITE_LOCK = threading.Lock()
+
+
 def _write_env_file(sets: dict[str, str], clears: set[str]) -> None:
     """Update `.env` in place: replace matching lines, drop cleared keys, append
     new keys under a managed banner. Comments and unmanaged lines are preserved.
-    Atomic via a temp file in the same directory."""
+    Atomic via a temp file in the same directory, serialized by _ENV_WRITE_LOCK."""
     path = _env_path()
-    existing = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
-    seen: set[str] = set()
-    out: list[str] = []
-    for line in existing:
-        stripped = line.strip()
-        if stripped and not stripped.startswith("#") and "=" in stripped:
-            key = stripped.partition("=")[0].strip()
-            if key in clears:
-                seen.add(key)
-                continue
-            if key in sets:
-                out.append(f"{key}={sets[key]}")
-                seen.add(key)
-                continue
-        out.append(line)
-    new_keys = [k for k in sets if k not in seen]
-    if new_keys:
-        if out and out[-1].strip():
-            out.append("")
-        out.append("# Managed by the Settings page")
-        out.extend(f"{k}={sets[k]}" for k in new_keys)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.parent / (path.name + ".tmp")
-    tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
-    tmp.replace(path)
+    with _ENV_WRITE_LOCK:
+        existing = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+        seen: set[str] = set()
+        out: list[str] = []
+        for line in existing:
+            stripped = line.strip()
+            if stripped and not stripped.startswith("#") and "=" in stripped:
+                key = stripped.partition("=")[0].strip()
+                if key in clears:
+                    seen.add(key)
+                    continue
+                if key in sets:
+                    out.append(f"{key}={sets[key]}")
+                    seen.add(key)
+                    continue
+            out.append(line)
+        new_keys = [k for k in sets if k not in seen]
+        if new_keys:
+            if out and out[-1].strip():
+                out.append("")
+            out.append("# Managed by the Settings page")
+            out.extend(f"{k}={sets[k]}" for k in new_keys)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.parent / (path.name + ".tmp")
+        tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
+        # replace() adopts the tmp file's mode, so tighten it to 0600 first: the
+        # file carries DS_SECRET_KEY (Starlette signs session cookies with it),
+        # DS_ADMIN_HASH and provider keys, and a umask-002 create would otherwise
+        # leave the merged .env world-readable. No-op-safe on Windows.
+        try:
+            os.chmod(tmp, 0o600)
+        except OSError:
+            pass
+        tmp.replace(path)
 
 
 def write_settings(patch: dict[str, Any]) -> dict[str, Any]:
